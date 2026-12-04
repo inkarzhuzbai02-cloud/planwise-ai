@@ -50,8 +50,50 @@ class NormChecker:
             "findings": findings
         }
 
-    def check_living_room(self, layout):
-        rule = self.rules["RES_MH_001"]
+def check_living_room(self, layout):
+    rule = self.rules["RES_MH_001"]
+
+    if layout.rooms_count == 0:
+        return self.result(
+            rule,
+            "insufficient_data",
+            "Не удалось определить количество комнат."
+        )
+
+    if layout.rooms_count != 1:
+        return self.result(
+            rule,
+            "not_applicable",
+            "Требование относится к однокомнатным квартирам."
+        )
+
+    if layout.apartment_class not in ["III", "IV"]:
+        return self.result(
+            rule,
+            "insufficient_data",
+            "Не указан класс квартиры III или IV."
+        )
+
+    rooms = [
+        room for room in layout.rooms
+        if room.room_type == "living_room"
+    ]
+
+    if not rooms:
+        return self.result(
+            rule,
+            "insufficient_data",
+            "Гостиная не обнаружена."
+        )
+
+    area = rooms[0].area_m2
+    minimum = rule["min_area_m2"]
+
+    return self.result(
+        rule,
+        "pass" if area >= minimum else "fail",
+        f"Площадь гостиной: {area} м². Минимум: {minimum} м²."
+    )        rule = self.rules["RES_MH_001"]
 
         if layout.rooms_count != 1:
             return self.result(

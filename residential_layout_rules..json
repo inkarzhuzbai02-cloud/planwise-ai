@@ -1,0 +1,74 @@
+{
+  "norm_code": "СП РК 3.02-101-2012",
+  "domain": "residential_layout",
+  "meta": {
+    "verified_against_full_text": false,
+    "needs_legal_verification": true,
+    "notes": "Требуется сверка с полным текстом документа и актуальными изменениями и перечнем нормативных документов РК."
+  },
+  "rules": [
+    {
+      "id": "RES_MH_001",
+      "norm_code": "СП РК 3.02-101-2012",
+      "paragraph": "4.4.4.9",
+      "name": "Минимальная площадь гостиной",
+      "description": "Площадь гостиной в однокомнатной квартире III–IV классов должна быть не менее 15 м².",
+      "domain": "residential_layout",
+      "applicability": {
+        "building_type": "apartment",
+        "rooms_count": [1],
+        "class": ["III", "IV"]
+      },
+      "required_room_presence": ["living_room"],
+      "counted_as_living_room_types": ["living_room"],
+      "min_area_m2": 15,
+      "verified": false
+    },
+    {
+      "id": "RES_MH_004",
+      "norm_code": "СП РК 3.02-101-2012",
+      "paragraph": "4.4.4.21",
+      "name": "Минимальная площадь кухни",
+      "description": "Минимальная площадь кухни зависит от количества комнат в квартире.",
+      "domain": "residential_layout",
+      "applicability": {
+        "building_type": "apartment"
+      },
+      "required_room_presence": ["kitchen"],
+      "room_type": "kitchen",
+      "min_area_by_rooms_m2": {
+        "1": 9,
+        "2": 9,
+        "3": 12,
+        "4": 12
+      },
+      "attic_min_area_m2": 7,
+      "verified": false
+    },
+    {
+      "id": "RES_MH_008",
+      "norm_code": "СП РК 3.02-101-2012",
+      "paragraph": "4.4.4.16",
+      "name": "Естественное освещение жилых помещений",
+      "description": "Отношение площади окон к площади пола должно находиться в пределах от 1:8 до 1:5,5. Для мансардных помещений допускается отношение от 1:10.",
+      "domain": "residential_layout",
+      "room_types": [
+        "living_room",
+        "bedroom",
+        "study",
+        "nursery"
+      ],
+      "required_data": [
+        "area_m2",
+        "window_area_m2",
+        "windows_detected"
+      ],
+      "window_to_floor_ratio": {
+        "minimum": 0.125,
+        "maximum": 0.1818
+      },
+      "attic_minimum_ratio": 0.1,
+      "verified": false
+    }
+  ]
+}

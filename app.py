@@ -1,5 +1,6 @@
 import io, os, json
-import cv2, fitz
+import fitz
+import cv2
 import numpy as np
 import streamlit as st
 from PIL import Image

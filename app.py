@@ -21,14 +21,20 @@ PROMPT = """
 Проанализируй план здания с учётом требований пользователя.
 
 Ответь ТОЛЬКО JSON в следующем формате:
+Тип здания определяй по плану и требованиям пользователя:
+- apartment — квартира в многоквартирном доме;
+- individual_house — индивидуальный жилой дом;
+- unknown — тип здания определить не удалось.
 
+Не определяй тип здания по этажности.
 {
  "summary": "Вывод 2-3 предложения",
  "apartment": {
+   "building_type": "individual_house",
    "rooms_count": null,
    "class": null,
    "is_attic": false
- },
+},
  "rooms": [
    {
      "name": "Гостиная",
@@ -126,9 +132,33 @@ def parse_area(value):
 
     return None
 
-
 def get_apartment_data(result, requirements):
     apartment = result.get("apartment") or {}
+
+    building_type = apartment.get(
+        "building_type",
+        "unknown"
+    )
+
+    rooms_count = apartment.get("rooms_count")
+
+    if rooms_count is None:
+        match = re.search(
+            r"([1-4])\s*(?:-|\s)?комнат",
+            requirements.lower()
+        )
+
+        if match:
+            rooms_count = int(match.group(1))
+
+    try:
+        rooms_count = int(rooms_count)
+    except (ValueError, TypeError):
+        rooms_count = 0
+
+    apartment_class = apartment.get("class")
+
+    return building_type, rooms_count, apartment_class
 
     rooms_count = apartment.get("rooms_count")
 
@@ -207,7 +237,7 @@ def run_norm_check(result, requirements):
 
         rooms.append(room)
 
-    rooms_count, apartment_class = get_apartment_data(
+   building_type, rooms_count, apartment_class = get_apartment_data(
         result,
         requirements
     )
@@ -215,6 +245,7 @@ def run_norm_check(result, requirements):
     layout = ApartmentLayout(
         rooms=rooms,
         rooms_count=rooms_count,
+        building_type=building_type,
         apartment_class=apartment_class
     )
 

@@ -1,7 +1,7 @@
 streamlit
 google-genai
 pillow
-opencv-python-headless
+opencv-python-headless==4.10.0.84
 pymupdf
 numpy
 ultralytics

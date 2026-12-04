@@ -4,4 +4,4 @@ pillow
 opencv-python-headless
 pymupdf
 numpy
-ultralystics
+ultralytics

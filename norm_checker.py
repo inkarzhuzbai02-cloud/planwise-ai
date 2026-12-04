@@ -33,22 +33,53 @@ class NormChecker:
             for rule in self.data["rules"]
         }
 
-    def check(self, layout):
-        findings = []
+def check(self, layout):
+    findings = []
 
+    building_type = (layout.building_type or "").lower()
+
+    if building_type in ["individual_house", "private_house", "house"]:
+        findings.append(
+            self.result(
+                self.rules["RES_MH_001"],
+                "not_applicable",
+                "Требование относится к квартирам, а не к индивидуальным жилым домам."
+            )
+        )
+
+        findings.append(
+            self.result(
+                self.rules["RES_MH_004"],
+                "not_applicable",
+                "Требование относится к квартирам, а не к индивидуальным жилым домам."
+            )
+        )
+
+    elif building_type in ["apartment", "flat"]:
         findings.append(self.check_living_room(layout))
         findings.append(self.check_kitchen(layout))
-        findings.extend(self.check_lighting(layout))
 
-        return {
-            "norm_code": self.data["norm_code"],
-            "overall_status": self.get_overall_status(findings),
-            "verification_notice": (
-                "Результаты предварительные. Требуется сверка "
-                "с актуальным полным текстом нормативного документа."
-            ),
-            "findings": findings
-        }
+    else:
+        for rule_id in ["RES_MH_001", "RES_MH_004"]:
+            findings.append(
+                self.result(
+                    self.rules[rule_id],
+                    "insufficient_data",
+                    "Не удалось определить тип здания."
+                )
+            )
+
+    findings.extend(self.check_lighting(layout))
+
+    return {
+        "norm_code": self.data["norm_code"],
+        "overall_status": self.get_overall_status(findings),
+        "verification_notice": (
+            "Результаты предварительные. Требуется сверка "
+            "с актуальным полным текстом нормативного документа."
+        ),
+        "findings": findings
+    }
 
 def check_living_room(self, layout):
     rule = self.rules["RES_MH_001"]

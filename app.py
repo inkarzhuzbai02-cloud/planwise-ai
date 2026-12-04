@@ -238,7 +238,7 @@ def run_norm_check(result, requirements):
         rooms.append(room)
 
   def run_norm_check(result, requirements):
-    building_type, rooms_count, apartment_class = get_apartment_data(
+   building_type, rooms_count, apartment_class = get_apartment_data(
         result,
         requirements
     )

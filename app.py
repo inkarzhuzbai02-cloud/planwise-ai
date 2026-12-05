@@ -135,10 +135,7 @@ def parse_area(value):
 def get_apartment_data(result, requirements):
     apartment = result.get("apartment") or {}
 
-    building_type = apartment.get(
-        "building_type",
-        "unknown"
-    )
+    building_type = apartment.get("building_type", "unknown")
 
     rooms_count = apartment.get("rooms_count")
 
@@ -150,47 +147,6 @@ def get_apartment_data(result, requirements):
 
         if match:
             rooms_count = int(match.group(1))
-
-    try:
-        rooms_count = int(rooms_count)
-    except (ValueError, TypeError):
-        rooms_count = 0
-
-    apartment_class = apartment.get("class")
-
-    return building_type, rooms_count, apartment_class
-
-    rooms_count = apartment.get("rooms_count")
-
-    if rooms_count is None:
-        match = re.search(
-            r"([1-4])\s*(?:-|\s)?комнат",
-            requirements.lower()
-        )
-
-        if not match:
-            match = re.search(
-                r"([1-4])\s*[- ]?бөлмелі",
-                requirements.lower()
-            )
-
-        if match:
-            rooms_count = int(match.group(1))
-
-    if rooms_count is None:
-        room_types = [
-            room.get("room_type")
-            for room in result.get("rooms", [])
-        ]
-
-        rooms_count = sum(
-            1 for room_type in room_types
-            if room_type in [
-                "living_room",
-                "bedroom",
-                "nursery"
-            ]
-        )
 
     try:
         rooms_count = int(rooms_count)
@@ -208,7 +164,10 @@ def get_apartment_data(result, requirements):
         if match:
             apartment_class = match.group(1)
 
-    return rooms_count, apartment_class
+    return building_type, rooms_count, apartment_class
+
+
+def run_norm_check(result, requirements):
 
 
 def run_norm_check(result, requirements):

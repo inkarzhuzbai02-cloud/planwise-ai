@@ -124,7 +124,8 @@ def check_living_room(self, layout):
         rule,
         "pass" if area >= minimum else "fail",
         f"Площадь гостиной: {area} м². Минимум: {minimum} м²."
-    )        rule = self.rules["RES_MH_001"]
+    )        
+    rule = self.rules["RES_MH_001"]
 
         if layout.rooms_count != 1:
             return self.result(

@@ -205,21 +205,40 @@ def parse_area(value):
     return None
 
 
+def normalize_building_type(value):
+    value = str(value or "").lower().strip()
+
+    if value in [
+        "apartment",
+        "flat",
+        "квартира",
+        "многоквартирный дом",
+        "многоквартирная квартира"
+    ]:
+        return "apartment"
+
+    if value in [
+        "individual_house",
+        "private_house",
+        "house",
+        "индивидуальный жилой дом",
+        "индивидуальный жилой",
+        "индивидуальный дом",
+        "частный дом",
+        "жилой дом",
+        "частный жилой дом"
+    ]:
+        return "individual_house"
+
+    return "unknown"
+
+
 def get_apartment_data(result, requirements):
     apartment = result.get("apartment") or {}
 
-    building_type = str(
-        apartment.get("building_type") or "unknown"
-    ).lower().strip()
-
-    if building_type not in [
-        "apartment",
-        "flat",
-        "individual_house",
-        "private_house",
-        "house"
-    ]:
-        building_type = "unknown"
+    building_type = normalize_building_type(
+        apartment.get("building_type")
+    )
 
     rooms_count = apartment.get("rooms_count")
 
@@ -274,24 +293,29 @@ def run_norm_check(result, requirements):
         requirements
     )
 
-    # Если это индивидуальный жилой дом,
-    # не запускаем квартирные проверки.
-    if str(building_type).lower().strip() in [
-        "individual_house",
-        "private_house",
-        "house",
-        "индивидуальный жилой дом",
-        "частный дом"
-    ]:
-        layout = ApartmentLayout(
-            rooms=[],
-            rooms_count=rooms_count,
-            building_type="individual_house",
-            apartment_class=apartment_class
-        )
+    # Для частного дома не запускаем квартирные нормы.
+    if building_type == "individual_house":
+        return {
+            "building_type": "individual_house",
+            "overall_status": "not_checked",
+            "verification_notice": (
+                "Для индивидуальных жилых домов у нас "
+                "ещё не загружены нормативы."
+            ),
+            "findings": []
+        }
 
-        checker = NormChecker()
-        return checker.check(layout)
+    # Если тип здания неизвестен, проверку не запускаем.
+    if building_type == "unknown":
+        return {
+            "building_type": "unknown",
+            "overall_status": "not_checked",
+            "verification_notice": (
+                "Не удалось определить тип здания. "
+                "Нормативная проверка не выполнена."
+            ),
+            "findings": []
+        }
 
     rooms = []
 
@@ -345,13 +369,14 @@ def run_norm_check(result, requirements):
     layout = ApartmentLayout(
         rooms=rooms,
         rooms_count=rooms_count,
-        building_type=building_type,
+        building_type="apartment",
         apartment_class=apartment_class
     )
 
     checker = NormChecker()
 
     return checker.check(layout)
+
 
 def to_md(result, norm_result=None):
     md = "# Отчёт PLANWISE AI\n\n"
@@ -376,7 +401,13 @@ def to_md(result, norm_result=None):
     md += "\n## Связи\n"
 
     for connection in result.get("connections", []):
-        md += f"- {connection}\n"
+
+        if isinstance(connection, dict):
+            source = connection.get("from", "")
+            target = connection.get("to", "")
+            md += f"- {source} → {target}\n"
+        else:
+            md += f"- {connection}\n"
 
     md += "\n## Проблемы\n"
 
@@ -397,25 +428,47 @@ def to_md(result, norm_result=None):
 
     if norm_result:
 
-        md += "\n## Предварительная нормативная проверка\n"
-
-        md += (
-            f"Общий статус: "
-            f"{norm_result['overall_status']}\n\n"
+        building_type = norm_result.get(
+            "building_type",
+            "unknown"
         )
 
-        md += (
-            norm_result["verification_notice"]
-            + "\n\n"
-        )
+        md += "\n## Нормативная проверка\n\n"
 
-        for finding in norm_result["findings"]:
+        if building_type == "individual_house":
+            md += (
+                "Для индивидуальных жилых домов у нас "
+                "ещё не загружены нормативы.\n"
+            )
+
+        elif building_type == "unknown":
+            md += (
+                "Не удалось определить тип здания. "
+                "Нормативная проверка не выполнена.\n"
+            )
+
+        else:
+            md += (
+                f"Общий статус: "
+                f"{norm_result.get('overall_status')}\n\n"
+            )
 
             md += (
-                f"- {finding['name']}: "
-                f"{finding['status']}. "
-                f"{finding['message']}\n"
+                norm_result.get(
+                    "verification_notice", ""
+                )
+                + "\n\n"
             )
+
+            for finding in norm_result.get(
+                "findings", []
+            ):
+
+                md += (
+                    f"- {finding.get('name')}: "
+                    f"{finding.get('status')}. "
+                    f"{finding.get('message')}\n"
+                )
 
     return md
 
@@ -565,7 +618,13 @@ if st.button(
     for connection in result.get(
         "connections", []
     ):
-        st.write("•", connection)
+
+        if isinstance(connection, dict):
+            source = connection.get("from", "")
+            target = connection.get("to", "")
+            st.write(f"• {source} → {target}")
+        else:
+            st.write("•", connection)
 
     st.subheader("Возможные проблемы")
 
@@ -586,8 +645,6 @@ if st.button(
 
     st.divider()
 
-    st.subheader("Нормативная проверка")
-
     norm_result = None
 
     try:
@@ -596,38 +653,70 @@ if st.button(
             req
         )
 
-        st.info(
-            norm_result["verification_notice"]
+        building_type = norm_result.get(
+            "building_type",
+            "unknown"
         )
 
-        st.write(
-            "Общий статус:",
-            norm_result["overall_status"]
-        )
+        if building_type == "individual_house":
 
-        for finding in norm_result["findings"]:
+            st.subheader("Нормативная проверка")
 
-            st.markdown(
-                f"**{finding['name']}** "
-                f"(пункт {finding['paragraph']})"
+            st.info(
+                "Для индивидуальных жилых домов у нас "
+                "ещё не загружены нормативы."
             )
 
-            status = finding["status"]
+        elif building_type == "unknown":
 
-            if status == "pass":
-                st.success(
-                    finding["message"]
+            st.subheader("Нормативная проверка")
+
+            st.info(
+                "Не удалось определить тип здания. "
+                "Нормативная проверка не выполнена."
+            )
+
+        else:
+
+            st.subheader("Нормативная проверка")
+
+            st.info(
+                norm_result.get(
+                    "verification_notice", ""
+                )
+            )
+
+            st.write(
+                "Общий статус:",
+                norm_result.get("overall_status")
+            )
+
+            for finding in norm_result.get(
+                "findings", []
+            ):
+
+                st.markdown(
+                    f"**{finding.get('name')}** "
+                    f"(пункт {finding.get('paragraph')})"
                 )
 
-            elif status == "fail":
-                st.error(
-                    finding["message"]
-                )
+                status = finding.get("status")
 
-            else:
-                st.warning(
-                    f"{status}: {finding['message']}"
-                )
+                if status == "pass":
+                    st.success(
+                        finding.get("message")
+                    )
+
+                elif status == "fail":
+                    st.error(
+                        finding.get("message")
+                    )
+
+                else:
+                    st.warning(
+                        f"{status}: "
+                        f"{finding.get('message')}"
+                    )
 
     except Exception as error:
 

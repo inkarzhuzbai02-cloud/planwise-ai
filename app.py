@@ -23,7 +23,8 @@ PROMPT = """
 Ты опытный архитектор-консультант.
 Проанализируй загруженный архитектурный план с учётом требований пользователя.
 
-Верни ТОЛЬКО корректный JSON. Не добавляй Markdown и пояснения за пределами JSON.
+Верни ТОЛЬКО корректный JSON.
+Не добавляй Markdown и пояснения за пределами JSON.
 
 ТИП ЗДАНИЯ:
 
@@ -31,20 +32,14 @@ PROMPT = """
 - individual_house — индивидуальный жилой дом;
 - unknown — тип здания определить не удалось.
 
-Определяй тип здания по плану и требованиям пользователя.
-Не определяй тип здания только по этажности.
-Не используй пример из структуры JSON как готовый ответ.
-Если в описании или требованиях пользователя
-прямо указано слово «квартира»,
+Если пользователь прямо указывает, что это квартира,
 определи building_type как apartment.
 
-Если указано «индивидуальный жилой дом»,
-«частный дом» или «коттедж»,
+Если пользователь указывает частный дом,
+индивидуальный жилой дом или коттедж,
 определи building_type как individual_house.
 
-Не оставляй building_type равным unknown,
-если тип здания прямо указан пользователем
-или однозначно следует из описания.
+Не определяй тип здания только по этажности.
 
 ФОРМАТ ОТВЕТА:
 
@@ -95,7 +90,7 @@ PROMPT = """
 определяй как kitchen_living_room.
 2. Отдельную кухню определяй как kitchen.
 3. Отдельную гостиную определяй как living_room.
-4. Не определяй тип помещения только по его площади.
+4. Не определяй тип помещения только по площади.
 5. Сохраняй названия помещений на языке пользователя.
 6. Не объединяй разные помещения в одну запись.
 7. Не дублируй помещения.
@@ -114,8 +109,7 @@ PROMPT = """
 5. Не подставляй количество окон вместо площади окон.
 6. Не вычисляй площадь окон по количеству окон.
 7. Не придумывай размеры окон.
-8. Если размеры окон не указаны и их нельзя
-достоверно определить по чертежу, укажи null.
+8. Если размеры окон неизвестны, укажи null.
 9. Если окно обнаружено, но его площадь неизвестна,
 укажи window_count и windows_detected,
 а window_area_m2 оставь null.
@@ -217,7 +211,10 @@ def parse_area(value):
 
 
 def normalize_building_type(value):
-    value = str(value or "").lower().strip()
+
+    value = str(
+        value or ""
+    ).lower().strip()
 
     if value in [
         "apartment",
@@ -237,6 +234,7 @@ def normalize_building_type(value):
         "индивидуальный дом",
         "частный дом",
         "жилой дом",
+        "коттедж",
         "частный жилой дом"
     ]:
         return "individual_house"
@@ -245,22 +243,67 @@ def normalize_building_type(value):
 
 
 def get_apartment_data(result, requirements):
+
     apartment = result.get("apartment") or {}
 
-    building_type = normalize_building_type(
-        apartment.get("building_type")
-    )
+    user_text = str(
+        requirements or ""
+    ).lower()
+
+    # Приоритет у прямого указания пользователя.
+    if re.search(
+        r"квартир\w*|многоквартирн\w*|апартамент\w*",
+        user_text
+    ):
+        building_type = "apartment"
+
+    elif re.search(
+        r"индивидуальн\w+\s+жил\w+\s+дом|"
+        r"частн\w+\s+дом|"
+        r"коттедж\w*",
+        user_text
+    ):
+        building_type = "individual_house"
+
+    else:
+        building_type = normalize_building_type(
+            apartment.get("building_type")
+        )
+
+    # Если пользователь не указал тип,
+    # дополнительно проверяем описание Gemini.
+    if building_type == "unknown":
+
+        summary = str(
+            result.get("summary", "")
+        ).lower()
+
+        if re.search(
+            r"квартир\w*|многоквартирн\w*",
+            summary
+        ):
+            building_type = "apartment"
+
+        elif re.search(
+            r"индивидуальн\w+\s+жил\w+\s+дом|"
+            r"частн\w+\s+дом|"
+            r"коттедж\w*",
+            summary
+        ):
+            building_type = "individual_house"
 
     rooms_count = apartment.get("rooms_count")
 
     if rooms_count is None:
         match = re.search(
             r"([1-4])\s*(?:-|\s)?комнат",
-            requirements.lower()
+            user_text
         )
 
         if match:
-            rooms_count = int(match.group(1))
+            rooms_count = int(
+                match.group(1)
+            )
 
     try:
         rooms_count = int(rooms_count)
@@ -278,9 +321,10 @@ def get_apartment_data(result, requirements):
         apartment_class = None
 
     if not apartment_class:
+
         match = re.search(
             r"\b(III|IV)\b",
-            requirements.upper()
+            user_text.upper()
         )
 
         if match:
@@ -304,8 +348,9 @@ def run_norm_check(result, requirements):
         requirements
     )
 
-    # Для частного дома не запускаем квартирные нормы.
+    # Индивидуальный жилой дом.
     if building_type == "individual_house":
+
         return {
             "building_type": "individual_house",
             "overall_status": "not_checked",
@@ -316,8 +361,9 @@ def run_norm_check(result, requirements):
             "findings": []
         }
 
-    # Если тип здания неизвестен, проверку не запускаем.
+    # Неизвестный тип здания.
     if building_type == "unknown":
+
         return {
             "building_type": "unknown",
             "overall_status": "not_checked",
@@ -390,6 +436,7 @@ def run_norm_check(result, requirements):
 
 
 def to_md(result, norm_result=None):
+
     md = "# Отчёт PLANWISE AI\n\n"
 
     md += result.get(
@@ -414,9 +461,12 @@ def to_md(result, norm_result=None):
     for connection in result.get("connections", []):
 
         if isinstance(connection, dict):
+
             source = connection.get("from", "")
             target = connection.get("to", "")
+
             md += f"- {source} → {target}\n"
+
         else:
             md += f"- {connection}\n"
 
@@ -447,18 +497,21 @@ def to_md(result, norm_result=None):
         md += "\n## Нормативная проверка\n\n"
 
         if building_type == "individual_house":
+
             md += (
                 "Для индивидуальных жилых домов у нас "
                 "ещё не загружены нормативы.\n"
             )
 
         elif building_type == "unknown":
+
             md += (
                 "Не удалось определить тип здания. "
                 "Нормативная проверка не выполнена.\n"
             )
 
         else:
+
             md += (
                 f"Общий статус: "
                 f"{norm_result.get('overall_status')}\n\n"
@@ -512,8 +565,8 @@ file = st.file_uploader(
 req = st.text_area(
     "Требования",
     placeholder=(
-        "Например: 3-комнатная квартира, "
-        "кухня-гостиная, санузел с окном"
+        "Например: квартира, 3 комнаты, "
+        "отдельная кухня, гостиная и спальня"
     )
 )
 
@@ -562,6 +615,7 @@ if st.button(
     ):
 
         try:
+
             client = genai.Client(
                 api_key=key,
                 http_options=types.HttpOptions(
@@ -595,6 +649,7 @@ if st.button(
             )
 
         except Exception as error:
+
             st.error(
                 f"Ошибка анализа: {error}"
             )
@@ -631,9 +686,14 @@ if st.button(
     ):
 
         if isinstance(connection, dict):
+
             source = connection.get("from", "")
             target = connection.get("to", "")
-            st.write(f"• {source} → {target}")
+
+            st.write(
+                f"• {source} → {target}"
+            )
+
         else:
             st.write("•", connection)
 
@@ -659,6 +719,7 @@ if st.button(
     norm_result = None
 
     try:
+
         norm_result = run_norm_check(
             result,
             req
@@ -669,9 +730,9 @@ if st.button(
             "unknown"
         )
 
-        if building_type == "individual_house":
+        st.subheader("Нормативная проверка")
 
-            st.subheader("Нормативная проверка")
+        if building_type == "individual_house":
 
             st.info(
                 "Для индивидуальных жилых домов у нас "
@@ -680,16 +741,12 @@ if st.button(
 
         elif building_type == "unknown":
 
-            st.subheader("Нормативная проверка")
-
             st.info(
                 "Не удалось определить тип здания. "
                 "Нормативная проверка не выполнена."
             )
 
         else:
-
-            st.subheader("Нормативная проверка")
 
             st.info(
                 norm_result.get(
@@ -714,16 +771,19 @@ if st.button(
                 status = finding.get("status")
 
                 if status == "pass":
+
                     st.success(
                         finding.get("message")
                     )
 
                 elif status == "fail":
+
                     st.error(
                         finding.get("message")
                     )
 
                 else:
+
                     st.warning(
                         f"{status}: "
                         f"{finding.get('message')}"

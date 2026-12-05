@@ -193,8 +193,7 @@ def run_norm_check(result, requirements):
 
         rooms.append(room)
 
-  def run_norm_check(result, requirements):
-   building_type, rooms_count, apartment_class = get_apartment_data(
+    building_type, rooms_count, apartment_class = get_apartment_data(
         result,
         requirements
     )
@@ -208,7 +207,6 @@ def run_norm_check(result, requirements):
 
     checker = NormChecker()
     return checker.check(layout)
-
 
 def to_md(result, norm_result=None):
     md = "# Отчёт PLANWISE AI\n\n"

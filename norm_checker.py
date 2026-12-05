@@ -17,7 +17,7 @@ class Room:
 @dataclass
 class ApartmentLayout:
     rooms: list
-    rooms_count: int
+    rooms_count: int = None
     building_type: str = "apartment"
     apartment_class: str = None
 
@@ -32,77 +32,104 @@ class NormChecker:
 
         self.rules = {
             rule["id"]: rule
-            for rule in self.data["rules"]
+            for rule in self.data.get("rules", [])
         }
 
-    def check(self, layout):
-        findings = []
+    @staticmethod
+    def normalize(value):
+        return str(value or "").lower().strip()
 
-        building_type = (
-            layout.building_type or ""
-        ).lower().strip()
+    @staticmethod
+    def normalize_building_type(value):
+        value = str(value or "").lower().strip()
 
-        if building_type in [
+        if value in [
             "individual_house",
             "private_house",
-            "house"
+            "house",
+            "индивидуальный жилой дом",
+            "индивидуальный жилой",
+            "частный дом",
+            "индивидуальный дом"
         ]:
-            findings.append(
-                self.result(
-                    self.rules["RES_MH_001"],
-                    "not_applicable",
-                    "Требование относится к квартирам, "
-                    "а не к индивидуальным жилым домам."
-                )
+            return "individual_house"
+
+        if value in [
+            "apartment",
+            "flat",
+            "квартира"
+        ]:
+            return "apartment"
+
+        return "unknown"
+
+    def check(self, layout):
+
+        building_type = self.normalize_building_type(
+            layout.building_type
+        )
+
+        # Индивидуальный жилой дом
+        if building_type == "individual_house":
+            message = (
+                "Для индивидуальных жилых домов у нас "
+                "ещё не загружены нормативы."
             )
 
-            findings.append(
-                self.result(
-                    self.rules["RES_MH_004"],
-                    "not_applicable",
-                    "Требование относится к квартирам, "
-                    "а не к индивидуальным жилым домам."
-                )
-            )
+            return {
+                "norm_code": self.data.get("norm_code"),
+                "building_type": "individual_house",
+                "overall_status": "not_checked",
+                "verification_notice": message,
+                "findings": [],
+                "summary": {
+                    "message": message
+                }
+            }
 
-        elif building_type in ["apartment", "flat"]:
-            findings.append(
-                self.check_living_room(layout)
-            )
+        # Неизвестный тип здания
+        if building_type != "apartment":
+            message = "Не удалось определить тип здания."
 
-            findings.append(
-                self.check_kitchen(layout)
-            )
+            return {
+                "norm_code": self.data.get("norm_code"),
+                "building_type": "unknown",
+                "overall_status": "not_checked",
+                "verification_notice": message,
+                "findings": [],
+                "summary": {
+                    "message": message
+                }
+            }
 
-        else:
-            for rule_id in [
-                "RES_MH_001",
-                "RES_MH_004"
-            ]:
-                findings.append(
-                    self.result(
-                        self.rules[rule_id],
-                        "insufficient_data",
-                        "Не удалось определить тип здания."
-                    )
-                )
+        # Проверка нормативов квартиры
+        findings = [
+            self.check_living_room(layout),
+            self.check_kitchen(layout)
+        ]
 
         findings.extend(
             self.check_lighting(layout)
         )
 
         return {
-            "norm_code": self.data["norm_code"],
+            "norm_code": self.data.get("norm_code"),
+            "building_type": "apartment",
             "overall_status": self.get_overall_status(findings),
             "verification_notice": (
                 "Результаты предварительные. Требуется сверка "
                 "с актуальным полным текстом нормативного документа."
             ),
-            "findings": findings
+            "findings": findings,
+            "summary": self.make_summary(findings)
         }
 
     def check_living_room(self, layout):
-        rule = self.rules["RES_MH_001"]
+
+        rule = self.rules.get("RES_MH_001")
+
+        if not rule:
+            return self.missing_rule("RES_MH_001")
 
         if not layout.rooms_count or layout.rooms_count <= 0:
             return self.result(
@@ -127,7 +154,7 @@ class NormChecker:
 
         rooms = [
             room for room in layout.rooms
-            if room.room_type.lower().strip() == "living_room"
+            if self.normalize(room.room_type) == "living_room"
         ]
 
         if not rooms:
@@ -148,7 +175,11 @@ class NormChecker:
         )
 
     def check_kitchen(self, layout):
-        rule = self.rules["RES_MH_004"]
+
+        rule = self.rules.get("RES_MH_004")
+
+        if not rule:
+            return self.missing_rule("RES_MH_004")
 
         kitchen_types = [
             "kitchen",
@@ -158,7 +189,7 @@ class NormChecker:
 
         kitchens = [
             room for room in layout.rooms
-            if room.room_type.lower().strip() in kitchen_types
+            if self.normalize(room.room_type) in kitchen_types
         ]
 
         if not kitchens:
@@ -177,12 +208,20 @@ class NormChecker:
 
         kitchen = kitchens[0]
 
-        minimum = rule["min_area_by_rooms_m2"][
+        minimum = rule["min_area_by_rooms_m2"].get(
             str(layout.rooms_count)
-        ]
+        )
+
+        if minimum is None:
+            return self.result(
+                rule,
+                "insufficient_data",
+                "Не указана минимальная площадь для этого "
+                "количества комнат."
+            )
 
         if kitchen.is_attic:
-            minimum = rule["attic_min_area_m2"]
+            minimum = rule.get("attic_min_area_m2", minimum)
 
         return self.result(
             rule,
@@ -192,14 +231,29 @@ class NormChecker:
         )
 
     def check_lighting(self, layout):
-        rule = self.rules["RES_MH_008"]
+
+        rule = self.rules.get("RES_MH_008")
+
+        if not rule:
+            return [self.missing_rule("RES_MH_008")]
+
         results = []
 
-        room_types = rule["room_types"]
+        room_types = [
+            self.normalize(item)
+            for item in rule.get("room_types", [])
+        ]
+
+        # Учитываем кухню-гостиную
+        if "living_room" in room_types:
+            room_types.extend([
+                "kitchen_living_room",
+                "kitchen_living"
+            ])
 
         checked_rooms = [
             room for room in layout.rooms
-            if room.room_type in room_types
+            if self.normalize(room.room_type) in room_types
         ]
 
         if not checked_rooms:
@@ -207,14 +261,16 @@ class NormChecker:
                 self.result(
                     rule,
                     "insufficient_data",
-                    "Не обнаружены помещения для проверки естественного освещения."
+                    "Не обнаружены помещения для проверки "
+                    "естественного освещения."
                 )
             ]
 
         for room in checked_rooms:
 
             if (
-                room.area_m2 <= 0
+                room.area_m2 is None
+                or room.area_m2 <= 0
                 or room.window_area_m2 is None
                 or room.windows_detected is not True
             ):
@@ -222,8 +278,8 @@ class NormChecker:
                     self.result(
                         rule,
                         "insufficient_data",
-                        f"Недостаточно данных для проверки освещения: "
-                        f"{room.name}. Нужна площадь окон."
+                        f"{room.name}: недостаточно данных. "
+                        "Для проверки нужна площадь окон."
                     )
                 )
                 continue
@@ -231,24 +287,27 @@ class NormChecker:
             ratio = room.window_area_m2 / room.area_m2
 
             if room.is_attic:
+
                 passed = (
                     ratio >= rule["attic_minimum_ratio"]
                 )
+
                 requirement = "не менее 1:10"
 
             else:
-                passed = (
-                    rule["window_to_floor_ratio"]["minimum"]
-                    <= ratio
-                    <= rule["window_to_floor_ratio"]["maximum"]
-                )
+
+                minimum = rule["window_to_floor_ratio"]["minimum"]
+                maximum = rule["window_to_floor_ratio"]["maximum"]
+
+                passed = minimum <= ratio <= maximum
+
                 requirement = "от 1:8 до 1:5,5"
 
             results.append(
                 self.result(
                     rule,
                     "pass" if passed else "fail",
-                    f"{room.name}: отношение площади окна "
+                    f"{room.name}: отношение площади окон "
                     f"к площади пола {ratio:.3f}. "
                     f"Требование: {requirement}."
                 )
@@ -258,17 +317,55 @@ class NormChecker:
 
     @staticmethod
     def result(rule, status, message):
+
         return {
             "rule_id": rule["id"],
             "name": rule["name"],
-            "paragraph": rule["paragraph"],
+            "paragraph": rule.get("paragraph"),
             "status": status,
             "message": message,
             "verified": rule.get("verified", False)
         }
 
     @staticmethod
+    def missing_rule(rule_id):
+
+        return {
+            "rule_id": rule_id,
+            "name": "Нормативное требование",
+            "paragraph": None,
+            "status": "insufficient_data",
+            "message": "Правило отсутствует в нормативной базе.",
+            "verified": False
+        }
+
+    @staticmethod
+    def make_summary(findings):
+
+        counts = {
+            "pass": 0,
+            "fail": 0,
+            "insufficient_data": 0,
+            "not_applicable": 0
+        }
+
+        for item in findings:
+            status = item["status"]
+
+            if status in counts:
+                counts[status] += 1
+
+        return {
+            "passed": counts["pass"],
+            "failed": counts["fail"],
+            "insufficient_data": counts["insufficient_data"],
+            "not_applicable": counts["not_applicable"],
+            "total": len(findings)
+        }
+
+    @staticmethod
     def get_overall_status(findings):
+
         statuses = [
             item["status"]
             for item in findings
@@ -295,6 +392,7 @@ if __name__ == "__main__":
             Room("Спальня", "bedroom", 14, 2, True)
         ],
         rooms_count=1,
+        building_type="apartment",
         apartment_class="III"
     )
 

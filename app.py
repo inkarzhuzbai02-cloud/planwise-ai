@@ -168,9 +168,6 @@ def get_apartment_data(result, requirements):
 
 
 def run_norm_check(result, requirements):
-
-
-def run_norm_check(result, requirements):
     rooms = []
 
     for item in result.get("rooms", []):

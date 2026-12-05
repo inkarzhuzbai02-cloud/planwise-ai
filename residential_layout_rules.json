@@ -54,6 +54,7 @@
       "domain": "residential_layout",
       "room_types": [
         "living_room",
+        "kitchen_living_room" ,
         "bedroom",
         "study",
         "nursery"

@@ -24,10 +24,17 @@ class ApartmentLayout:
 
 class NormChecker:
 
-    def __init__(self, rules_file="residential_layout_rules.json"):
+    def __init__(
+        self,
+        rules_file="residential_layout_rules.json"
+    ):
         path = Path(__file__).parent / rules_file
 
-        with open(path, "r", encoding="utf-8") as file:
+        with open(
+            path,
+            "r",
+            encoding="utf-8"
+        ) as file:
             self.data = json.load(file)
 
         self.rules = {
@@ -41,7 +48,10 @@ class NormChecker:
 
     @staticmethod
     def normalize_building_type(value):
-        value = str(value or "").lower().strip()
+
+        value = str(
+            value or ""
+        ).lower().strip()
 
         if value in [
             "individual_house",
@@ -49,15 +59,18 @@ class NormChecker:
             "house",
             "индивидуальный жилой дом",
             "индивидуальный жилой",
+            "индивидуальный дом",
             "частный дом",
-            "индивидуальный дом"
+            "жилой дом",
+            "частный жилой дом"
         ]:
             return "individual_house"
 
         if value in [
             "apartment",
             "flat",
-            "квартира"
+            "квартира",
+            "многоквартирный дом"
         ]:
             return "apartment"
 
@@ -69,15 +82,17 @@ class NormChecker:
             layout.building_type
         )
 
-        # Индивидуальный жилой дом
+        # Индивидуальный жилой дом.
+        # Квартирные нормы не применяются.
         if building_type == "individual_house":
+
             message = (
                 "Для индивидуальных жилых домов у нас "
                 "ещё не загружены нормативы."
             )
 
             return {
-                "norm_code": self.data.get("norm_code"),
+                "norm_code": None,
                 "building_type": "individual_house",
                 "overall_status": "not_checked",
                 "verification_notice": message,
@@ -87,12 +102,16 @@ class NormChecker:
                 }
             }
 
-        # Неизвестный тип здания
+        # Неизвестный тип здания.
         if building_type != "apartment":
-            message = "Не удалось определить тип здания."
+
+            message = (
+                "Не удалось определить тип здания. "
+                "Нормативная проверка не выполнена."
+            )
 
             return {
-                "norm_code": self.data.get("norm_code"),
+                "norm_code": None,
                 "building_type": "unknown",
                 "overall_status": "not_checked",
                 "verification_notice": message,
@@ -102,7 +121,7 @@ class NormChecker:
                 }
             }
 
-        # Проверка нормативов квартиры
+        # Нормативная проверка квартиры.
         findings = [
             self.check_living_room(layout),
             self.check_kitchen(layout)
@@ -115,7 +134,9 @@ class NormChecker:
         return {
             "norm_code": self.data.get("norm_code"),
             "building_type": "apartment",
-            "overall_status": self.get_overall_status(findings),
+            "overall_status": self.get_overall_status(
+                findings
+            ),
             "verification_notice": (
                 "Результаты предварительные. Требуется сверка "
                 "с актуальным полным текстом нормативного документа."
@@ -221,7 +242,10 @@ class NormChecker:
             )
 
         if kitchen.is_attic:
-            minimum = rule.get("attic_min_area_m2", minimum)
+            minimum = rule.get(
+                "attic_min_area_m2",
+                minimum
+            )
 
         return self.result(
             rule,
@@ -235,7 +259,9 @@ class NormChecker:
         rule = self.rules.get("RES_MH_008")
 
         if not rule:
-            return [self.missing_rule("RES_MH_008")]
+            return [
+                self.missing_rule("RES_MH_008")
+            ]
 
         results = []
 
@@ -244,7 +270,6 @@ class NormChecker:
             for item in rule.get("room_types", [])
         ]
 
-        # Учитываем кухню-гостиную
         if "living_room" in room_types:
             room_types.extend([
                 "kitchen_living_room",
@@ -284,7 +309,9 @@ class NormChecker:
                 )
                 continue
 
-            ratio = room.window_area_m2 / room.area_m2
+            ratio = (
+                room.window_area_m2 / room.area_m2
+            )
 
             if room.is_attic:
 
@@ -296,8 +323,13 @@ class NormChecker:
 
             else:
 
-                minimum = rule["window_to_floor_ratio"]["minimum"]
-                maximum = rule["window_to_floor_ratio"]["maximum"]
+                minimum = rule[
+                    "window_to_floor_ratio"
+                ]["minimum"]
+
+                maximum = rule[
+                    "window_to_floor_ratio"
+                ]["maximum"]
 
                 passed = minimum <= ratio <= maximum
 
@@ -350,6 +382,7 @@ class NormChecker:
         }
 
         for item in findings:
+
             status = item["status"]
 
             if status in counts:
@@ -397,7 +430,10 @@ if __name__ == "__main__":
     )
 
     checker = NormChecker()
-    result = checker.check(test_layout)
+
+    result = checker.check(
+        test_layout
+    )
 
     print(
         json.dumps(

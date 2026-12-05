@@ -264,6 +264,35 @@ def get_apartment_data(result, requirements):
 
 
 def run_norm_check(result, requirements):
+
+    (
+        building_type,
+        rooms_count,
+        apartment_class
+    ) = get_apartment_data(
+        result,
+        requirements
+    )
+
+    # Если это индивидуальный жилой дом,
+    # не запускаем квартирные проверки.
+    if str(building_type).lower().strip() in [
+        "individual_house",
+        "private_house",
+        "house",
+        "индивидуальный жилой дом",
+        "частный дом"
+    ]:
+        layout = ApartmentLayout(
+            rooms=[],
+            rooms_count=rooms_count,
+            building_type="individual_house",
+            apartment_class=apartment_class
+        )
+
+        checker = NormChecker()
+        return checker.check(layout)
+
     rooms = []
 
     for item in result.get("rooms", []):
@@ -313,15 +342,6 @@ def run_norm_check(result, requirements):
 
         rooms.append(room)
 
-    (
-        building_type,
-        rooms_count,
-        apartment_class
-    ) = get_apartment_data(
-        result,
-        requirements
-    )
-
     layout = ApartmentLayout(
         rooms=rooms,
         rooms_count=rooms_count,
@@ -332,7 +352,6 @@ def run_norm_check(result, requirements):
     checker = NormChecker()
 
     return checker.check(layout)
-
 
 def to_md(result, norm_result=None):
     md = "# Отчёт PLANWISE AI\n\n"

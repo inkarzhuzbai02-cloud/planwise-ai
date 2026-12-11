@@ -296,7 +296,26 @@ def get_client(api_key):
     return genai.Client(api_key=api_key)
 
 
-def generate_answer(prompt, image=None, max_tokens=1800):
+def _build_config(max_tokens, thinking_level):
+    safe_max_tokens = min(max(int(max_tokens), 256), 65536)
+
+    if thinking_level:
+        try:
+            return types.GenerateContentConfig(
+                max_output_tokens=safe_max_tokens,
+                thinking_config=types.ThinkingConfig(
+                    thinking_level=thinking_level
+                )
+            )
+        except Exception:
+            pass
+
+    return types.GenerateContentConfig(
+        max_output_tokens=safe_max_tokens
+    )
+
+
+def generate_answer(prompt, image=None, max_tokens=8192, thinking_level="MEDIUM"):
     api_key = get_api_key()
 
     if not api_key:
@@ -308,29 +327,32 @@ def generate_answer(prompt, image=None, max_tokens=1800):
 
     try:
         client = get_client(api_key)
+        config = _build_config(max_tokens, thinking_level)
 
-        config = types.GenerateContentConfig(
-            temperature=0.2,
-            max_output_tokens=max_tokens
+        contents = [prompt]
+        if image is not None:
+            contents.append(
+                types.Part.from_bytes(
+                    data=image,
+                    mime_type="image/jpeg"
+                )
+            )
+
+        response = client.models.generate_content(
+            model=MODEL,
+            contents=contents,
+            config=config
         )
 
-        if image is not None:
-            image_part = types.Part.from_bytes(
-                data=image,
-                mime_type="image/jpeg"
+        if response.candidates:
+            finish_reason = str(
+                getattr(response.candidates[0], "finish_reason", "")
             )
-
-            response = client.models.generate_content(
-                model=MODEL,
-                contents=[prompt, image_part],
-                config=config
-            )
-        else:
-            response = client.models.generate_content(
-                model=MODEL,
-                contents=prompt,
-                config=config
-            )
+            if "MAX_TOKENS" in finish_reason:
+                st.warning(
+                    "Ответ достиг лимита max_output_tokens и мог обрезаться. "
+                    "Попробуйте уточнить запрос или разбить задачу на части."
+                )
 
         return response.text
 
@@ -586,7 +608,7 @@ PLAN_PROMPT = """
 
 
 # =====================================================
-# 7. ФОРМИРОВАНИЕ ОТЧЁТА
+# 7. ФОРМИРОВАНИЕ ОТЧЁТОВ (.MD)
 # =====================================================
 
 def to_md(result):
@@ -645,6 +667,15 @@ def to_md(result):
         lines.append(f"- {safe_text(recommendation)}")
 
     return "\n".join(lines)
+
+
+def make_text_md(title, subtitle, body):
+    return (
+        f"# PLANWISE AI\n"
+        f"## {title}\n"
+        f"*{subtitle}*\n\n"
+        f"{body}\n"
+    )
 
 
 # =====================================================
@@ -771,15 +802,22 @@ def show_analysis(result):
 
     st.divider()
 
-    report = to_md(result)
+    col_dl, col_clr = st.columns([3, 1])
 
-    st.download_button(
-        label="Скачать отчёт (.md)",
-        data=report.encode("utf-8"),
-        file_name="planwise_report.md",
-        mime="text/markdown",
-        use_container_width=True
-    )
+    with col_dl:
+        report = to_md(result)
+        st.download_button(
+            label="Скачать отчёт (.md)",
+            data=report.encode("utf-8"),
+            file_name="planwise_report.md",
+            mime="text/markdown",
+            use_container_width=True
+        )
+
+    with col_clr:
+        if st.button("Сбросить результат", use_container_width=True):
+            st.session_state.pop("plan_result", None)
+            st.rerun()
 
 
 # =====================================================
@@ -859,8 +897,36 @@ if page == "Анализ плана":
         key="plan_upload"
     )
 
+    if "plan_requirements" not in st.session_state:
+        st.session_state.plan_requirements = ""
+
+    st.caption("Быстрый фокус для анализа (подставит текст в требования):")
+    f_col1, f_col2, f_col3 = st.columns(3)
+
+    with f_col1:
+        if st.button("Фокус: зонирование и проходы", key="focus_zones"):
+            st.session_state.plan_requirements = (
+                "Особое внимание удели разделению приватной и общественной зон, "
+                "ширине и логике проходов, связям между помещениями и местам хранения."
+            )
+            st.rerun()
+
+    with f_col2:
+        if st.button("Фокус: свет и эргономика", key="focus_light"):
+            st.session_state.plan_requirements = (
+                "Оцени естественное освещение помещений, ориентацию окон, "
+                "удобство расстановки мебели и эргономику ключевых узлов."
+            )
+            st.rerun()
+
+    with f_col3:
+        if st.button("Очистить требования", key="focus_clear"):
+            st.session_state.plan_requirements = ""
+            st.rerun()
+
     requirements = st.text_area(
         "Дополнительные требования",
+        key="plan_requirements",
         placeholder=(
             "Например: одноэтажный жилой дом, "
             "нужна оценка приватной зоны, проходов и естественного света..."
@@ -912,7 +978,8 @@ if page == "Анализ плана":
                     answer = generate_answer(
                         prompt,
                         image_bytes,
-                        max_tokens=5500
+                        max_tokens=12000,
+                        thinking_level="HIGH"
                     )
 
                     if answer:
@@ -957,25 +1024,33 @@ elif page == "ИИ-архитектор":
         st.session_state.chat_history = []
         st.rerun()
 
+    quick_questions = [
+        ("Разбор планировки", "На какие критерии опираться при разборе планировки жилого дома или квартиры?"),
+        ("Материалы фасада", "Как подобрать материалы фасада с учётом климата, долговечности и архитектурного стиля?"),
+        ("Композиция и макет", "Какие приёмы помогают выстроить выразительную композицию в архитектурном макете?"),
+        ("Экспликация и чертёж", "Что должно входить в экспликацию помещений и как грамотно оформить чертёж?")
+    ]
+
+    st.caption("Быстрые вопросы для старта:")
+    q_cols = st.columns(4)
+    for idx, (q_label, q_text) in enumerate(quick_questions):
+        with q_cols[idx]:
+            if st.button(q_label, key=f"quick_q_{idx}"):
+                st.session_state.chat_history.append({
+                    "role": "user",
+                    "content": q_text
+                })
+                st.rerun()
+
     for message in st.session_state.chat_history:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    user_message = st.chat_input(
-        "Напишите свой вопрос..."
-    )
-
-    if user_message:
-        st.session_state.chat_history.append({
-            "role": "user",
-            "content": user_message
-        })
-
-        with st.chat_message("user"):
-            st.markdown(user_message)
-
+    if (
+        st.session_state.chat_history
+        and st.session_state.chat_history[-1]["role"] == "user"
+    ):
         conversation = []
-
         for message in st.session_state.chat_history[-6:]:
             role = (
                 "Пользователь"
@@ -1007,7 +1082,8 @@ elif page == "ИИ-архитектор":
             with st.spinner("ИИ готовит ответ..."):
                 answer = generate_answer(
                     chat_prompt,
-                    max_tokens=1600
+                    max_tokens=3000,
+                    thinking_level="MEDIUM"
                 )
 
                 if answer:
@@ -1016,6 +1092,17 @@ elif page == "ИИ-архитектор":
                         "role": "assistant",
                         "content": answer
                     })
+
+    user_message = st.chat_input(
+        "Напишите свой вопрос..."
+    )
+
+    if user_message:
+        st.session_state.chat_history.append({
+            "role": "user",
+            "content": user_message
+        })
+        st.rerun()
 
 
 # =====================================================
@@ -1114,12 +1201,29 @@ elif page == "Планировщик":
             with st.spinner("Подбираю состав помещений..."):
                 answer = generate_answer(
                     prompt,
-                    max_tokens=2200
+                    max_tokens=6000,
+                    thinking_level="MEDIUM"
                 )
 
                 if answer:
-                    st.markdown("## Планировочное предложение")
-                    st.markdown(answer)
+                    st.session_state.planner_result = answer
+
+    if st.session_state.get("planner_result"):
+        st.markdown("## Планировочное предложение")
+        st.markdown(st.session_state.planner_result)
+
+        md_doc = make_text_md(
+            "Предварительное планировочное предложение",
+            f"Объект: {building_type} · Площадь: {total_area} м² · Этажей: {floors}",
+            st.session_state.planner_result
+        )
+        st.download_button(
+            label="Скачать предложение (.md)",
+            data=md_doc.encode("utf-8"),
+            file_name="planwise_planner.md",
+            mime="text/markdown",
+            use_container_width=True
+        )
 
 
 # =====================================================
@@ -1169,8 +1273,19 @@ elif page == "Генератор идей":
         ]
     )
 
+    if "idea_purpose" not in st.session_state:
+        st.session_state.idea_purpose = ""
+
+    if st.button("Акцент на макет и объёмную композицию", key="idea_model_btn"):
+        st.session_state.idea_purpose = (
+            "Сделай акцент на выразительной объёмно-пространственной композиции, "
+            "членении объёмов, светотени и деталях для физического архитектурного макета."
+        )
+        st.rerun()
+
     project_purpose = st.text_area(
         "Назначение и идея проекта",
+        key="idea_purpose",
         placeholder=(
             "Опишите функцию здания, целевую аудиторию "
             "и основную задумку."
@@ -1214,12 +1329,29 @@ elif page == "Генератор идей":
         with st.spinner("Разрабатываю архитектурную концепцию..."):
             answer = generate_answer(
                 prompt,
-                max_tokens=2200
+                max_tokens=6000,
+                thinking_level="MEDIUM"
             )
 
             if answer:
-                st.markdown("## Архитектурная концепция")
-                st.markdown(answer)
+                st.session_state.idea_result = answer
+
+    if st.session_state.get("idea_result"):
+        st.markdown("## Архитектурная концепция")
+        st.markdown(st.session_state.idea_result)
+
+        md_doc = make_text_md(
+            "Архитектурная концепция",
+            f"Проект: {project_type} · Стиль: {style} · Локация: {project_location or 'Не указано'}",
+            st.session_state.idea_result
+        )
+        st.download_button(
+            label="Скачать концепцию (.md)",
+            data=md_doc.encode("utf-8"),
+            file_name="planwise_concept.md",
+            mime="text/markdown",
+            use_container_width=True
+        )
 
 
 # =====================================================
@@ -1306,11 +1438,21 @@ elif page == "Бюджет проекта":
         value=10
     )
 
-    if st.button(
-        "Рассчитать бюджет",
-        type="primary",
-        use_container_width=True
-    ):
+    b_col1, b_col2 = st.columns([3, 1])
+
+    with b_col1:
+        calc_clicked = st.button(
+            "Рассчитать бюджет",
+            type="primary",
+            use_container_width=True
+        )
+
+    with b_col2:
+        if st.button("Сбросить расчёт", use_container_width=True):
+            st.session_state.pop("budget_data", None)
+            st.rerun()
+
+    if calc_clicked:
         if budget <= 0 or construction_rate <= 0:
             st.warning("Укажите бюджет и стоимость строительства за 1 м².")
         else:
@@ -1428,7 +1570,8 @@ elif page == "Бюджет проекта":
             with st.spinner("ИИ анализирует бюджет..."):
                 answer = generate_answer(
                     prompt,
-                    max_tokens=2000
+                    max_tokens=4500,
+                    thinking_level="MEDIUM"
                 )
 
                 if answer:

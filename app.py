@@ -43,9 +43,9 @@ st.markdown("""
 }
 
 .block-container {
-    max-width: 1120px;
-    padding-top: 1.5rem;
-    padding-bottom: 2.5rem;
+    max-width: 1160px;
+    padding-top: 1.25rem;
+    padding-bottom: 5.5rem;
 }
 
 h1, h2, h3, h4 {
@@ -55,6 +55,34 @@ h1, h2, h3, h4 {
 
 p, label, span {
     color: #334155;
+}
+
+/* Возвращаем панель ввода чата в центр контейнера и делаем её читаемой */
+div[data-testid="stChatInput"] {
+    left: 0 !important;
+    right: 0 !important;
+    margin: 0 auto !important;
+    max-width: 1160px !important;
+    background-color: #FAF9F6 !important;
+    padding-bottom: 12px !important;
+}
+
+div[data-testid="stChatInput"] > div {
+    background-color: #FFFFFF !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 12px !important;
+    color: #0F172A !important;
+}
+
+div[data-testid="stChatInput"] textarea {
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+}
+
+div[data-testid="stChatInput"] textarea::placeholder {
+    color: #64748B !important;
+    -webkit-text-fill-color: #64748B !important;
+    opacity: 1 !important;
 }
 
 /* Подписи над полями и плейсхолдеры */
@@ -114,7 +142,7 @@ li[data-baseweb="option"]:hover {
 /* Обычные и primary-кнопки */
 div.stButton > button {
     width: 100%;
-    min-height: 44px;
+    min-height: 42px;
     border-radius: 8px;
     border: 1px solid #CBD5E1;
     background-color: #FFFFFF;
@@ -154,17 +182,16 @@ div[data-testid="stHorizontalBlock"].top-nav-bar {
     background-color: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 12px;
-    padding: 8px 14px;
-    margin-bottom: 18px;
+    padding: 8px 12px;
+    margin-bottom: 16px;
     align-items: center;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
 div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button {
-    width: auto !important;
-    min-width: max-content;
+    width: 100% !important;
     min-height: 36px;
-    padding: 4px 10px !important;
+    padding: 4px 6px !important;
     border: none !important;
     border-bottom: 2px solid transparent !important;
     border-radius: 0 !important;
@@ -172,7 +199,7 @@ div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button {
     color: #475569 !important;
     -webkit-text-fill-color: #475569 !important;
     font-weight: 500 !important;
-    font-size: 13px !important;
+    font-size: 12px !important;
     white-space: nowrap !important;
     box-shadow: none !important;
 }
@@ -199,7 +226,7 @@ div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button[kind="pri
     align-items: center;
     gap: 8px;
     font-weight: 800;
-    font-size: 14px;
+    font-size: 13px;
     color: #0F172A;
     white-space: nowrap;
 }
@@ -208,14 +235,13 @@ div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button[kind="pri
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     background-color: #0F766E;
     color: #FFFFFF;
     font-size: 11px;
     font-weight: 800;
-    letter-spacing: 0.04em;
 }
 
 .section-card {
@@ -241,7 +267,6 @@ div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button[kind="pri
 .small-muted {
     color: #475569 !important;
     font-size: 12px;
-    letter-spacing: 0.02em;
 }
 
 div[data-testid="stMetric"] {
@@ -249,14 +274,6 @@ div[data-testid="stMetric"] {
     border: 1px solid #E2E8F0;
     padding: 14px 16px;
     border-radius: 10px;
-}
-
-div[data-testid="stMetric"] [data-testid="stMetricLabel"] {
-    color: #475569;
-}
-
-div[data-testid="stMetric"] [data-testid="stMetricValue"] {
-    color: #0F172A;
 }
 
 div[data-testid="stFileUploader"] {

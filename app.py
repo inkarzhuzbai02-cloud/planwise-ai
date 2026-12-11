@@ -43,7 +43,7 @@ st.markdown("""
 }
 
 .block-container {
-    max-width: 1160px;
+    max-width: 1120px;
     padding-top: 1.25rem;
     padding-bottom: 5.5rem;
 }
@@ -62,7 +62,7 @@ div[data-testid="stChatInput"] {
     left: 0 !important;
     right: 0 !important;
     margin: 0 auto !important;
-    max-width: 1160px !important;
+    max-width: 1120px !important;
     background-color: #FAF9F6 !important;
     padding-bottom: 12px !important;
 }
@@ -83,6 +83,42 @@ div[data-testid="stChatInput"] textarea::placeholder {
     color: #64748B !important;
     -webkit-text-fill-color: #64748B !important;
     opacity: 1 !important;
+}
+
+/* Шапка проекта */
+.studio-header {
+    border-bottom: 1px solid #E2E8F0;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+}
+
+.studio-kicker {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #0F766E;
+    background-color: #F0FDFA;
+    border: 1px solid #CCFBF1;
+    padding: 3px 9px;
+    border-radius: 6px;
+    margin-bottom: 6px;
+}
+
+.main-title {
+    font-size: 32px;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.15;
+    margin: 0;
+}
+
+.subtitle {
+    color: #64748B;
+    font-size: 14px;
+    margin-top: 4px;
+    margin-bottom: 0;
 }
 
 /* Подписи над полями и плейсхолдеры */
@@ -143,6 +179,8 @@ li[data-baseweb="option"]:hover {
 div.stButton > button {
     width: 100%;
     min-height: 42px;
+    height: auto;
+    padding: 8px 12px;
     border-radius: 8px;
     border: 1px solid #CBD5E1;
     background-color: #FFFFFF;
@@ -150,6 +188,7 @@ div.stButton > button {
     -webkit-text-fill-color: #0F172A;
     font-weight: 600;
     font-size: 13px;
+    line-height: 1.25;
     transition: all 0.15s ease;
 }
 
@@ -160,88 +199,18 @@ div.stButton > button:hover {
     -webkit-text-fill-color: #0F766E;
 }
 
-div.stButton > button[kind="primary"],
-div.stButton > button[kind="primary"] * {
-    background-color: #0F766E !important;
-    border-color: #0F766E !important;
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-    font-weight: 600 !important;
-}
-
-div.stButton > button[kind="primary"]:hover,
-div.stButton > button[kind="primary"]:hover * {
-    background-color: #115E59 !important;
-    border-color: #115E59 !important;
-    color: #FFFFFF !important;
-    -webkit-text-fill-color: #FFFFFF !important;
-}
-
-/* Верхняя навигационная панель */
-div[data-testid="stHorizontalBlock"].top-nav-bar {
-    background-color: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 12px;
-    padding: 8px 12px;
-    margin-bottom: 16px;
-    align-items: center;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-}
-
-div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button {
-    width: 100% !important;
-    min-height: 36px;
-    padding: 4px 6px !important;
-    border: none !important;
-    border-bottom: 2px solid transparent !important;
-    border-radius: 0 !important;
-    background-color: transparent !important;
-    color: #475569 !important;
-    -webkit-text-fill-color: #475569 !important;
-    font-weight: 500 !important;
-    font-size: 12px !important;
-    white-space: nowrap !important;
-    box-shadow: none !important;
-}
-
-div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button:hover {
-    background-color: #F8FAFC !important;
-    color: #0F172A !important;
-    -webkit-text-fill-color: #0F172A !important;
-    border-bottom-color: #CBD5E1 !important;
-}
-
-div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button[kind="primary"],
-div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button[kind="primary"] * {
-    background-color: transparent !important;
-    border-color: transparent !important;
-    border-bottom: 2px solid #0F766E !important;
-    color: #0F766E !important;
-    -webkit-text-fill-color: #0F766E !important;
-    font-weight: 700 !important;
-}
-
-.brand-mark {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 800;
-    font-size: 13px;
-    color: #0F172A;
-    white-space: nowrap;
-}
-
-.brand-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
+div.stButton > button[kind="primary"] {
     background-color: #0F766E;
+    border-color: #0F766E;
     color: #FFFFFF;
-    font-size: 11px;
-    font-weight: 800;
+    -webkit-text-fill-color: #FFFFFF;
+}
+
+div.stButton > button[kind="primary"]:hover {
+    background-color: #115E59;
+    border-color: #115E59;
+    color: #FFFFFF;
+    -webkit-text-fill-color: #FFFFFF;
 }
 
 .section-card {
@@ -801,57 +770,56 @@ def show_analysis(result):
 
 
 # =====================================================
-# 9. ВЕРХНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ
+# 9. ШАПКА И СЕТКА НАВИГАЦИИ (2 РЯДА: 4 + 3)
 # =====================================================
 
+st.markdown(
+    """
+    <div class="studio-header">
+        <div class="studio-kicker">Architectural Studio · Light Edition</div>
+        <div class="main-title">PLANWISE AI</div>
+        <p class="subtitle">AI-помощник для архитектурного проектирования</p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
 pages = [
-    "Анализ плана",
-    "ИИ-архитектор",
-    "Планировщик",
-    "Генератор идей",
-    "Бюджет проекта",
-    "Инструменты",
-    "Справочник"
+    ("Анализ плана", "Планировки и чертежи"),
+    ("ИИ-архитектор", "Консультации и разбор"),
+    ("Планировщик", "Зонирование и состав"),
+    ("Генератор идей", "Концепции и объёмы"),
+    ("Бюджет проекта", "Оценка в тенге"),
+    ("Инструменты", "Масштаб и расчёты"),
+    ("Справочник", "Термины и масштабы")
 ]
 
 if "current_page" not in st.session_state:
     st.session_state.current_page = "Анализ плана"
 
-nav_cols = st.columns([1.4] + [1] * len(pages))
+columns = st.columns(4)
 
-with nav_cols[0]:
-    st.markdown(
-        """
-        <div class="brand-mark">
-            <span class="brand-badge">PW</span>
-            <span>PLANWISE AI</span>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+for index, (page_name, hint) in enumerate(pages):
+    if index == 4:
+        columns = st.columns(3)
 
-for idx, page_name in enumerate(pages):
-    with nav_cols[idx + 1]:
+    column_index = index if index < 4 else index - 4
+
+    with columns[column_index]:
         is_active = st.session_state.current_page == page_name
         if st.button(
             page_name,
-            key=f"top_nav_{idx}",
-            type="primary" if is_active else "secondary"
+            key=f"nav_{index}",
+            type="primary" if is_active else "secondary",
+            use_container_width=True
         ):
             st.session_state.current_page = page_name
             st.rerun()
 
-st.markdown(
-    """
-    <script>
-    const blocks = window.parent.document.querySelectorAll('div[data-testid="stHorizontalBlock"]');
-    if (blocks.length > 0) {
-        blocks[blocks.length - 1].classList.add('top-nav-bar');
-    }
-    </script>
-    """,
-    unsafe_allow_html=True
-)
+        st.markdown(
+            f'<div class="small-muted" style="text-align:center; margin-top:4px; margin-bottom:10px;">{html.escape(hint)}</div>',
+            unsafe_allow_html=True
+        )
 
 page = st.session_state.current_page
 

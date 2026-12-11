@@ -1,6 +1,8 @@
-streamlit
+streamlit>=1.40
 google-genai
-pillow
-opencv-python-headless==4.10.0.84
-pymupdf
+plotly
+pandas
 numpy
+pillow
+pymupdf
+opencv-python-headless

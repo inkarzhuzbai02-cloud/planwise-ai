@@ -1,26 +1,25 @@
-
+import html
 import io
-import os
 import json
+import os
 import re
 
-import streamlit as st
-import fitz
 import cv2
+import fitz
 import numpy as np
-
-from PIL import Image
+import streamlit as st
 from google import genai
 from google.genai import types
+from PIL import Image
 
 
 # =====================================================
-# НАСТРОЙКИ
+# 1. НАСТРОЙКИ
 # =====================================================
 
 st.set_page_config(
     page_title="PLANWISE AI",
-    page_icon="🏛️",
+    page_icon="📐",
     layout="wide",
     initial_sidebar_state="collapsed"
 )
@@ -29,111 +28,190 @@ MODEL = "gemini-3.6-flash"
 
 
 # =====================================================
-# СТИЛИ
+# 2. СВЕТЛАЯ ТЕМА — «ЧЕРТЁЖНЫЙ СТОЛ / STUDIO PAPER»
 # =====================================================
 
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #171318;
-        color: #F4EDF0;
-    }
+.stApp {
+    background-color: #FAF9F6;
+    color: #1E293B;
+}
 
-    [data-testid="stHeader"] {
-        background-color: #171318;
-    }
+[data-testid="stHeader"] {
+    background-color: #FAF9F6;
+}
 
-    h1, h2, h3 {
-        color: #F5EAF0 !important;
-    }
+.block-container {
+    max-width: 1120px;
+    padding-top: 1.5rem;
+    padding-bottom: 2.5rem;
+}
 
-    p, label, span {
-        color: #E7DDE2;
-    }
+h1, h2, h3, h4 {
+    color: #0F172A !important;
+    letter-spacing: -0.015em;
+}
 
-    .main-title {
-        font-size: 38px;
-        font-weight: 800;
-        color: #F4DCE5;
-        margin-bottom: 0;
-    }
+p, label, span {
+    color: #334155;
+}
 
-    .subtitle {
-        color: #BCAAB3;
-        font-size: 15px;
-        margin-top: 5px;
-        margin-bottom: 25px;
-    }
+.studio-header {
+    border-bottom: 1px solid #E2E8F0;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+}
 
-    .section-card {
-        background: #261E25;
-        border: 1px solid #493641;
-        border-radius: 13px;
-        padding: 18px;
-        margin-bottom: 12px;
-    }
+.studio-kicker {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #0F766E;
+    background-color: #F0FDFA;
+    border: 1px solid #CCFBF1;
+    padding: 3px 9px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
 
-    .small-muted {
-        color: #BCAAB3;
-        font-size: 13px;
-    }
+.main-title {
+    font-size: 34px;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.15;
+    margin: 0;
+}
 
-    div.stButton > button {
-        width: 100%;
-        min-height: 48px;
-        border-radius: 10px;
-        border: 1px solid #69404B;
-        background-color: #261E25;
-        color: #F4EDF0;
-        font-weight: 600;
-        font-size: 13px;
-    }
+.subtitle {
+    color: #64748B;
+    font-size: 15px;
+    margin-top: 6px;
+    margin-bottom: 0;
+}
 
-    div.stButton > button:hover {
-        background-color: #713C50;
-        border-color: #BD8296;
-        color: white;
-    }
+.section-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-left: 3px solid #CBD5E1;
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 12px;
+}
 
-    div.stButton > button[kind="primary"] {
-        background-color: #713C50;
-        border-color: #BD8296;
-        color: white;
-    }
+.section-card-accent {
+    border-left-color: #0F766E;
+}
 
-    div[data-testid="stMetric"] {
-        background: #261E25;
-        border: 1px solid #493641;
-        padding: 14px;
-        border-radius: 12px;
-    }
+.card-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0F172A;
+    margin-bottom: 6px;
+}
 
-    div[data-testid="stFileUploader"] {
-        background: #261E25;
-        border-radius: 12px;
-        padding: 10px;
-    }
+.small-muted {
+    color: #64748B;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+}
 
-    .stTextArea textarea,
-    .stTextInput input,
-    .stNumberInput input {
-        background-color: #261E25 !important;
-        color: white !important;
-    }
+div.stButton > button {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    color: #1E293B;
+    font-weight: 600;
+    font-size: 13px;
+    transition: all 0.15s ease;
+}
 
-    hr {
-        border-color: #493641;
-    }
+div.stButton > button:hover {
+    background-color: #F1F5F9;
+    border-color: #0F766E;
+    color: #0F766E;
+}
 
-    footer {
-        visibility: hidden;
-    }
+div.stButton > button[kind="primary"] {
+    background-color: #0F766E;
+    border-color: #0F766E;
+    color: #FFFFFF;
+}
+
+div.stButton > button[kind="primary"]:hover {
+    background-color: #115E59;
+    border-color: #115E59;
+    color: #FFFFFF;
+}
+
+div[data-testid="stMetric"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    padding: 14px 16px;
+    border-radius: 10px;
+}
+
+div[data-testid="stMetric"] [data-testid="stMetricLabel"] {
+    color: #64748B;
+}
+
+div[data-testid="stMetric"] [data-testid="stMetricValue"] {
+    color: #0F172A;
+}
+
+div[data-testid="stFileUploader"] {
+    background-color: #FFFFFF;
+    border: 1px dashed #94A3B8;
+    border-radius: 10px;
+    padding: 12px;
+}
+
+.stTextArea textarea,
+.stTextInput input,
+.stNumberInput input {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    border-color: #CBD5E1 !important;
+    border-radius: 8px !important;
+}
+
+div[data-baseweb="select"] > div {
+    background-color: #FFFFFF;
+    border-color: #CBD5E1;
+    border-radius: 8px;
+}
+
+[data-testid="stExpander"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+}
+
+[data-testid="stChatMessage"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+}
+
+hr {
+    border-color: #E2E8F0;
+}
+
+footer {
+    visibility: hidden;
+}
 </style>
 """, unsafe_allow_html=True)
 
 
 # =====================================================
-# GEMINI API
+# 3. GEMINI API
 # =====================================================
 
 def get_api_key():
@@ -148,30 +226,29 @@ def get_api_key():
     return key
 
 
-def get_client():
+@st.cache_resource
+def get_client(api_key):
+    return genai.Client(api_key=api_key)
+
+
+def generate_answer(prompt, image=None, max_tokens=1800):
     api_key = get_api_key()
 
     if not api_key:
         st.error(
             "Не найден GEMINI_API_KEY. "
-            "Добавь ключ в Secrets проекта Streamlit."
+            "Добавьте ключ в Secrets проекта Streamlit."
         )
         return None
 
     try:
-        return genai.Client(api_key=api_key)
-    except Exception as error:
-        st.error(f"Ошибка подключения к Gemini: {error}")
-        return None
+        client = get_client(api_key)
 
+        config = types.GenerateContentConfig(
+            temperature=0.2,
+            max_output_tokens=max_tokens
+        )
 
-def generate_answer(prompt, image=None):
-    client = get_client()
-
-    if client is None:
-        return None
-
-    try:
         if image is not None:
             image_part = types.Part.from_bytes(
                 data=image,
@@ -180,12 +257,14 @@ def generate_answer(prompt, image=None):
 
             response = client.models.generate_content(
                 model=MODEL,
-                contents=[prompt, image_part]
+                contents=[prompt, image_part],
+                config=config
             )
         else:
             response = client.models.generate_content(
                 model=MODEL,
-                contents=prompt
+                contents=prompt,
+                config=config
             )
 
         return response.text
@@ -196,7 +275,7 @@ def generate_answer(prompt, image=None):
 
 
 # =====================================================
-# ОБРАБОТКА ФАЙЛОВ
+# 4. ОБРАБОТКА ИЗОБРАЖЕНИЙ
 # =====================================================
 
 def load_image(uploaded_file):
@@ -216,7 +295,7 @@ def load_image(uploaded_file):
             page = document.load_page(0)
 
             pix = page.get_pixmap(
-                matrix=fitz.Matrix(2, 2),
+                matrix=fitz.Matrix(1.5, 1.5),
                 alpha=False
             )
 
@@ -225,19 +304,31 @@ def load_image(uploaded_file):
                 [pix.width, pix.height],
                 pix.samples
             )
-
         else:
             image = Image.open(
                 io.BytesIO(file_bytes)
             ).convert("RGB")
 
-        image.thumbnail((1800, 1800))
+        image.thumbnail((1200, 1200))
 
         return image
 
     except Exception as error:
         st.error(f"Не удалось открыть файл: {error}")
         return None
+
+
+def image_to_bytes(image):
+    buffer = io.BytesIO()
+
+    image.save(
+        buffer,
+        format="JPEG",
+        quality=80,
+        optimize=True
+    )
+
+    return buffer.getvalue()
 
 
 def enhance(image):
@@ -275,20 +366,19 @@ def enhance(image):
         return image
 
 
-def image_to_bytes(image):
-    buffer = io.BytesIO()
+@st.cache_data(show_spinner=False)
+def enhance_cached(image_bytes):
+    image = Image.open(
+        io.BytesIO(image_bytes)
+    ).convert("RGB")
 
-    image.save(
-        buffer,
-        format="JPEG",
-        quality=90
-    )
+    result = enhance(image)
 
-    return buffer.getvalue()
+    return image_to_bytes(result)
 
 
 # =====================================================
-# РАБОТА С JSON
+# 5. ОБРАБОТКА JSON
 # =====================================================
 
 def extract_json(text):
@@ -346,28 +436,32 @@ def safe_text(value, default="Не указано"):
     return str(value)
 
 
+def safe_html(value, default="Не указано"):
+    return html.escape(safe_text(value, default))
+
+
 # =====================================================
-# ПРОМПТ АНАЛИЗА ПЛАНА
+# 6. ПРОМПТ АНАЛИЗА ПЛАНА
 # =====================================================
 
 PLAN_PROMPT = """
 Ты опытный архитектор-консультант.
 
-Твоя задача: проанализировать загруженный архитектурный план.
+Проанализируй загруженный архитектурный план.
 
-Учитывай:
+Оцени:
 - функциональное зонирование;
 - состав помещений;
-- примерные площади помещений, если их удаётся определить;
+- примерные площади, если они читаются;
 - взаимосвязь помещений;
 - удобство передвижения;
 - расположение входов и проходов;
-- логичность планировочного решения;
-- естественное освещение, если оно читается на чертеже;
-- возможные ошибки и недостатки планировки.
+- логичность планировки;
+- естественное освещение, если оно читается;
+- возможные недостатки.
 
-Не выдумывай размеры и площади, если их нельзя определить по чертежу.
-Если информация не читается, укажи это прямо.
+Не выдумывай размеры и площади.
+Если информация не читается, укажи это.
 Не утверждай, что выполнил проверку строительных нормативов.
 Не выдавай предположения за точные измерения.
 
@@ -385,7 +479,7 @@ PLAN_PROMPT = """
         {
             "name": "Название помещения",
             "area": "Площадь или неизвестно",
-            "zone": "Общественная, приватная, хозяйственная или другая",
+            "zone": "Функциональная зона",
             "description": "Описание помещения"
         }
     ],
@@ -396,7 +490,7 @@ PLAN_PROMPT = """
         {
             "severity": "Высокая, средняя или низкая",
             "issue": "Описание проблемы",
-            "advice": "Рекомендация по исправлению"
+            "advice": "Рекомендация"
         }
     ],
     "recommendations": [
@@ -404,13 +498,18 @@ PLAN_PROMPT = """
     ]
 }
 
-Если проблема не обнаружена, верни пустой список.
-Ответ должен содержать только JSON.
+Ограничения:
+- Не более 15 помещений.
+- Не более 5 проблем.
+- Не более 5 рекомендаций.
+- Пиши кратко и конкретно.
+- Если проблема не обнаружена, верни пустой список.
+- Ответ должен содержать только JSON.
 """
 
 
 # =====================================================
-# ОТЧЁТ В MARKDOWN
+# 7. ФОРМИРОВАНИЕ ОТЧЁТА
 # =====================================================
 
 def to_md(result):
@@ -421,9 +520,7 @@ def to_md(result):
     lines.append("")
 
     lines.append("### Общий анализ")
-    lines.append(
-        safe_text(result.get("summary"))
-    )
+    lines.append(safe_text(result.get("summary")))
     lines.append("")
 
     apartment = result.get("apartment", {})
@@ -432,30 +529,18 @@ def to_md(result):
         lines.append("### Информация об объекте")
 
         for key, value in apartment.items():
-            lines.append(
-                f"- **{key}:** {safe_text(value)}"
-            )
+            lines.append(f"- **{key}:** {safe_text(value)}")
 
         lines.append("")
 
     lines.append("### Помещения")
 
-    rooms = safe_list(result.get("rooms"))
-
-    for room in rooms:
+    for room in safe_list(result.get("rooms")):
         if isinstance(room, dict):
-            lines.append(
-                f"- **{safe_text(room.get('name'))}**"
-            )
-            lines.append(
-                f"  - Площадь: {safe_text(room.get('area'))}"
-            )
-            lines.append(
-                f"  - Зона: {safe_text(room.get('zone'))}"
-            )
-            lines.append(
-                f"  - Описание: {safe_text(room.get('description'))}"
-            )
+            lines.append(f"- **{safe_text(room.get('name'))}**")
+            lines.append(f"  - Площадь: {safe_text(room.get('area'))}")
+            lines.append(f"  - Зона: {safe_text(room.get('zone'))}")
+            lines.append(f"  - Описание: {safe_text(room.get('description'))}")
 
     lines.append("")
     lines.append("### Связи между помещениями")
@@ -472,25 +557,21 @@ def to_md(result):
                 f"- **{safe_text(problem.get('severity'))}:** "
                 f"{safe_text(problem.get('issue'))}"
             )
-            lines.append(
-                f"  - Совет: {safe_text(problem.get('advice'))}"
-            )
+            lines.append(f"  - Совет: {safe_text(problem.get('advice'))}")
         else:
             lines.append(f"- {safe_text(problem)}")
 
     lines.append("")
     lines.append("### Рекомендации")
 
-    for recommendation in safe_list(
-        result.get("recommendations")
-    ):
+    for recommendation in safe_list(result.get("recommendations")):
         lines.append(f"- {safe_text(recommendation)}")
 
     return "\n".join(lines)
 
 
 # =====================================================
-# ОТОБРАЖЕНИЕ РЕЗУЛЬТАТОВ
+# 8. ОТОБРАЖЕНИЕ АНАЛИЗА
 # =====================================================
 
 def show_analysis(result):
@@ -498,9 +579,10 @@ def show_analysis(result):
 
     st.markdown(
         f"""
-        <div class="section-card">
-            <h3>Общая характеристика</h3>
-            <p>{safe_text(result.get("summary"))}</p>
+        <div class="section-card section-card-accent">
+            <div class="small-muted">Сводка</div>
+            <div class="card-title">Общая характеристика</div>
+            <p style="margin-bottom:0;">{safe_html(result.get("summary"))}</p>
         </div>
         """,
         unsafe_allow_html=True
@@ -511,8 +593,6 @@ def show_analysis(result):
     if isinstance(apartment, dict):
         st.subheader("Информация об объекте")
 
-        columns = st.columns(2)
-
         fields = [
             ("Тип здания", "building_type"),
             ("Общая площадь", "total_area"),
@@ -520,13 +600,15 @@ def show_analysis(result):
             ("Описание", "description")
         ]
 
+        columns = st.columns(2)
+
         for index, (label, key) in enumerate(fields):
             with columns[index % 2]:
                 st.markdown(
                     f"""
                     <div class="section-card">
-                        <div class="small-muted">{label}</div>
-                        <b>{safe_text(apartment.get(key))}</b>
+                        <div class="small-muted">{html.escape(label)}</div>
+                        <b>{safe_html(apartment.get(key))}</b>
                     </div>
                     """,
                     unsafe_allow_html=True
@@ -544,10 +626,10 @@ def show_analysis(result):
             st.markdown(
                 f"""
                 <div class="section-card">
-                    <h4>{index}. {safe_text(room.get("name"))}</h4>
-                    <p><b>Площадь:</b> {safe_text(room.get("area"))}</p>
-                    <p><b>Функциональная зона:</b> {safe_text(room.get("zone"))}</p>
-                    <p>{safe_text(room.get("description"))}</p>
+                    <div class="card-title">{index}. {safe_html(room.get("name"))}</div>
+                    <p style="margin-bottom:4px;"><b>Площадь:</b> {safe_html(room.get("area"))}</p>
+                    <p style="margin-bottom:4px;"><b>Функциональная зона:</b> {safe_html(room.get("zone"))}</p>
+                    <p style="margin-bottom:0;">{safe_html(room.get("description"))}</p>
                 </div>
                 """,
                 unsafe_allow_html=True
@@ -557,63 +639,51 @@ def show_analysis(result):
 
     st.subheader("Связи между помещениями")
 
-    connections = safe_list(
-        result.get("connections")
-    )
+    connections = safe_list(result.get("connections"))
 
     if connections:
         for connection in connections:
-            st.markdown(
-                f"- {safe_text(connection)}"
-            )
+            st.markdown(f"- {safe_text(connection)}")
     else:
         st.info("Связи не указаны.")
 
     st.subheader("Обнаруженные проблемы")
 
-    problems = safe_list(
-        result.get("problems")
-    )
+    problems = safe_list(result.get("problems"))
 
     if problems:
         for index, problem in enumerate(problems, 1):
             if isinstance(problem, dict):
-                severity = safe_text(
-                    problem.get("severity")
-                )
+                severity = safe_html(problem.get("severity"))
 
                 st.markdown(
                     f"""
                     <div class="section-card">
-                        <h4>{index}. {severity}</h4>
-                        <p><b>Проблема:</b> {safe_text(problem.get("issue"))}</p>
-                        <p><b>Рекомендация:</b> {safe_text(problem.get("advice"))}</p>
+                        <div class="small-muted">Приоритет</div>
+                        <div class="card-title">{index}. {severity}</div>
+                        <p style="margin-bottom:4px;"><b>Проблема:</b> {safe_html(problem.get("issue"))}</p>
+                        <p style="margin-bottom:0;"><b>Рекомендация:</b> {safe_html(problem.get("advice"))}</p>
                     </div>
                     """,
                     unsafe_allow_html=True
                 )
             else:
-                st.markdown(
-                    f"- {safe_text(problem)}"
-                )
+                st.markdown(f"- {safe_text(problem)}")
     else:
-        st.success("ИИ не выявил явных проблем по доступной информации.")
+        st.success(
+            "ИИ не выявил явных проблем по доступной информации."
+        )
 
     st.subheader("Рекомендации")
 
-    recommendations = safe_list(
-        result.get("recommendations")
-    )
+    recommendations = safe_list(result.get("recommendations"))
 
     if recommendations:
-        for index, recommendation in enumerate(
-            recommendations,
-            1
-        ):
+        for index, recommendation in enumerate(recommendations, 1):
             st.markdown(
                 f"""
                 <div class="section-card">
-                    <b>{index}.</b> {safe_text(recommendation)}
+                    <b>{index}.</b> {safe_html(recommendation)}
                 </div>
                 """,
                 unsafe_allow_html=True
@@ -626,7 +696,7 @@ def show_analysis(result):
     report = to_md(result)
 
     st.download_button(
-        label="Скачать отчёт",
+        label="Скачать отчёт (.md)",
         data=report.encode("utf-8"),
         file_name="planwise_report.md",
         mime="text/markdown",
@@ -635,46 +705,55 @@ def show_analysis(result):
 
 
 # =====================================================
-# ВЕРХНЕЕ МЕНЮ
+# 9. ШАПКА И СЕТКА НАВИГАЦИИ
 # =====================================================
 
 st.markdown(
-    '<div class="main-title">PLANWISE AI</div>',
-    unsafe_allow_html=True
-)
-
-st.markdown(
-    '<div class="subtitle">AI-помощник для архитектурного проектирования</div>',
+    """
+    <div class="studio-header">
+        <div class="studio-kicker">Architectural Studio · Light Edition</div>
+        <div class="main-title">PLANWISE AI</div>
+        <p class="subtitle">AI-помощник для архитектурного проектирования</p>
+    </div>
+    """,
     unsafe_allow_html=True
 )
 
 pages = [
-    "Анализ плана",
-    "ИИ-архитектор",
-    "Планировщик",
-    "Генератор идей",
-    "Инструменты",
-    "Справочник"
+    ("Анализ плана", "Планировки и чертежи"),
+    ("ИИ-архитектор", "Консультации и разбор"),
+    ("Планировщик", "Зонирование и состав"),
+    ("Генератор идей", "Концепции и объёмы"),
+    ("Бюджет проекта", "Оценка в тенге"),
+    ("Инструменты", "Масштаб и расчёты"),
+    ("Справочник", "Термины и масштабы")
 ]
 
 if "current_page" not in st.session_state:
     st.session_state.current_page = "Анализ плана"
 
-columns = st.columns(6)
+columns = st.columns(4)
 
-for index, page_name in enumerate(pages):
-    with columns[index]:
+for index, (page_name, hint) in enumerate(pages):
+    if index == 4:
+        columns = st.columns(3)
+
+    column_index = index if index < 4 else index - 4
+
+    with columns[column_index]:
+        is_active = st.session_state.current_page == page_name
         if st.button(
             page_name,
             key=f"nav_{index}",
-            type=(
-                "primary"
-                if st.session_state.current_page == page_name
-                else "secondary"
-            ),
+            type="primary" if is_active else "secondary",
             use_container_width=True
         ):
             st.session_state.current_page = page_name
+
+        st.markdown(
+            f'<div class="small-muted" style="text-align:center; margin-top:4px; margin-bottom:10px;">{html.escape(hint)}</div>',
+            unsafe_allow_html=True
+        )
 
 page = st.session_state.current_page
 
@@ -682,7 +761,7 @@ st.divider()
 
 
 # =====================================================
-# СТРАНИЦА 1. АНАЛИЗ ПЛАНА
+# 10. АНАЛИЗ ПЛАНА
 # =====================================================
 
 if page == "Анализ плана":
@@ -690,13 +769,13 @@ if page == "Анализ плана":
     st.header("Анализ архитектурного плана")
 
     st.write(
-        "Загрузи чертёж или планировку. "
-        "ИИ изучит помещения, функциональные зоны, "
+        "Загрузите чертёж или планировку. "
+        "Система оценит помещения, функциональные зоны, "
         "связи и возможные недостатки."
     )
 
     uploaded_file = st.file_uploader(
-        "Загрузи план",
+        "Загрузите план (изображение или PDF)",
         type=["jpg", "jpeg", "png", "pdf"],
         key="plan_upload"
     )
@@ -731,20 +810,15 @@ if page == "Анализ плана":
                 type="primary",
                 use_container_width=True
             ):
-
                 with st.spinner(
                     "ИИ анализирует архитектурный план..."
                 ):
+                    original_bytes = image_to_bytes(image)
 
-                    processed_image = (
-                        enhance(image)
-                        if improve_image
-                        else image
-                    )
-
-                    image_bytes = image_to_bytes(
-                        processed_image
-                    )
+                    if improve_image:
+                        image_bytes = enhance_cached(original_bytes)
+                    else:
+                        image_bytes = original_bytes
 
                     prompt = (
                         PLAN_PROMPT
@@ -758,15 +832,14 @@ if page == "Анализ плана":
 
                     answer = generate_answer(
                         prompt,
-                        image_bytes
+                        image_bytes,
+                        max_tokens=2500
                     )
 
                     if answer:
                         try:
                             result = extract_json(answer)
-
                             st.session_state.plan_result = result
-
                         except Exception as error:
                             st.error(
                                 f"Не удалось обработать результат: {error}"
@@ -779,13 +852,11 @@ if page == "Анализ плана":
 
     if st.session_state.get("plan_result"):
         st.divider()
-        show_analysis(
-            st.session_state.plan_result
-        )
+        show_analysis(st.session_state.plan_result)
 
 
 # =====================================================
-# СТРАНИЦА 2. ИИ-АРХИТЕКТОР
+# 11. ИИ-АРХИТЕКТОР
 # =====================================================
 
 elif page == "ИИ-архитектор":
@@ -793,7 +864,7 @@ elif page == "ИИ-архитектор":
     st.header("Чат с ИИ-архитектором")
 
     st.write(
-        "Задавай вопросы по архитектуре, планировкам, "
+        "Задавайте вопросы по архитектуре, планировкам, "
         "композиции, материалам и проектированию."
     )
 
@@ -808,16 +879,14 @@ elif page == "ИИ-архитектор":
         st.rerun()
 
     for message in st.session_state.chat_history:
-
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
     user_message = st.chat_input(
-        "Напиши свой вопрос..."
+        "Напишите свой вопрос..."
     )
 
     if user_message:
-
         st.session_state.chat_history.append({
             "role": "user",
             "content": user_message
@@ -828,16 +897,13 @@ elif page == "ИИ-архитектор":
 
         conversation = []
 
-        for message in st.session_state.chat_history[-12:]:
+        for message in st.session_state.chat_history[-6:]:
             role = (
                 "Пользователь"
                 if message["role"] == "user"
                 else "ИИ-архитектор"
             )
-
-            conversation.append(
-                f"{role}: {message['content']}"
-            )
+            conversation.append(f"{role}: {message['content']}")
 
         chat_prompt = """
 Ты профессиональный ИИ-архитектор и консультант.
@@ -852,18 +918,21 @@ elif page == "ИИ-архитектор":
 Если пользователь просит расчёт, показывай формулу
 и ход решения.
 Не выдумывай нормативные требования.
+Отвечай по существу и не повторяй вопрос.
 
 История переписки:
+
 """ + "\n\n".join(conversation)
 
         with st.chat_message("assistant"):
-
             with st.spinner("ИИ готовит ответ..."):
-                answer = generate_answer(chat_prompt)
+                answer = generate_answer(
+                    chat_prompt,
+                    max_tokens=1200
+                )
 
                 if answer:
                     st.markdown(answer)
-
                     st.session_state.chat_history.append({
                         "role": "assistant",
                         "content": answer
@@ -871,7 +940,7 @@ elif page == "ИИ-архитектор":
 
 
 # =====================================================
-# СТРАНИЦА 3. ПЛАНИРОВЩИК
+# 12. ПЛАНИРОВЩИК
 # =====================================================
 
 elif page == "Планировщик":
@@ -879,8 +948,8 @@ elif page == "Планировщик":
     st.header("Планировочный помощник")
 
     st.write(
-        "Укажи параметры объекта, чтобы получить "
-        "предложение по составу помещений и их зонированию."
+        "Укажите параметры объекта, чтобы получить "
+        "предложение по составу помещений и зонированию."
     )
 
     building_type = st.selectbox(
@@ -933,13 +1002,9 @@ elif page == "Планировщик":
         type="primary",
         use_container_width=True
     ):
-
         if not rooms_input.strip():
-            st.warning(
-                "Укажи список необходимых помещений."
-            )
+            st.warning("Укажите список необходимых помещений.")
         else:
-
             prompt = f"""
 Ты архитектор-проектировщик.
 
@@ -959,20 +1024,19 @@ elif page == "Планировщик":
 5. Распределение по этажам.
 6. Рекомендации по планировке.
 
-Проверь, чтобы сумма предложенных площадей
-не превышала заданную общую площадь.
-Оставь отдельную часть площади под стены,
-перегородки и коммуникации.
-Укажи, что площади являются предварительными
+Сумма предложенных площадей не должна превышать
+заданную общую площадь.
+Предусмотри площадь под стены, перегородки
+и коммуникации.
+Укажи, что площади предварительные
 и требуют проверки при проектировании.
-
-Оформи ответ с заголовками и таблицей.
 """
 
-            with st.spinner(
-                "Подбираю состав помещений..."
-            ):
-                answer = generate_answer(prompt)
+            with st.spinner("Подбираю состав помещений..."):
+                answer = generate_answer(
+                    prompt,
+                    max_tokens=1800
+                )
 
                 if answer:
                     st.markdown("## Планировочное предложение")
@@ -980,7 +1044,7 @@ elif page == "Планировщик":
 
 
 # =====================================================
-# СТРАНИЦА 4. ГЕНЕРАТОР ИДЕЙ
+# 13. ГЕНЕРАТОР АРХИТЕКТУРНЫХ ИДЕЙ
 # =====================================================
 
 elif page == "Генератор идей":
@@ -988,7 +1052,7 @@ elif page == "Генератор идей":
     st.header("Генератор архитектурных идей")
 
     st.write(
-        "Создай концепцию здания, фасада или "
+        "Создайте концепцию здания, фасада или "
         "архитектурного пространства."
     )
 
@@ -1029,7 +1093,7 @@ elif page == "Генератор идей":
     project_purpose = st.text_area(
         "Назначение и идея проекта",
         placeholder=(
-            "Опиши функцию здания, целевую аудиторию "
+            "Опишите функцию здания, целевую аудиторию "
             "и основную задумку."
         ),
         height=100
@@ -1040,9 +1104,9 @@ elif page == "Генератор идей":
         type="primary",
         use_container_width=True
     ):
-
         prompt = f"""
-Ты опытный архитектор и специалист по концептуальному проектированию.
+Ты опытный архитектор и специалист
+по концептуальному проектированию.
 
 Разработай архитектурную концепцию.
 
@@ -1062,15 +1126,17 @@ elif page == "Генератор идей":
 7. Естественное освещение.
 8. Ландшафтное решение.
 9. Особенности архитектуры.
-10. Ключевые элементы, которые стоит показать на макете.
+10. Элементы для архитектурного макета.
 
-Предлагай конкретные архитектурные решения.
+Предлагай конкретные решения.
+Пиши кратко и без повторов.
 """
 
-        with st.spinner(
-            "Разрабатываю архитектурную концепцию..."
-        ):
-            answer = generate_answer(prompt)
+        with st.spinner("Разрабатываю архитектурную концепцию..."):
+            answer = generate_answer(
+                prompt,
+                max_tokens=1800
+            )
 
             if answer:
                 st.markdown("## Архитектурная концепция")
@@ -1078,7 +1144,221 @@ elif page == "Генератор идей":
 
 
 # =====================================================
-# СТРАНИЦА 5. ИНСТРУМЕНТЫ
+# 14. БЮДЖЕТ ПРОЕКТА
+# =====================================================
+
+elif page == "Бюджет проекта":
+
+    st.header("Расчёт бюджета строительства")
+
+    st.write(
+        "Укажите бюджет и параметры здания. "
+        "Система рассчитает предварительную стоимость "
+        "и подготовит рекомендации."
+    )
+
+    budget = st.number_input(
+        "Бюджет, ₸",
+        min_value=0,
+        value=30000000,
+        step=1000000,
+        key="budget_input"
+    )
+
+    building = st.selectbox(
+        "Тип здания",
+        [
+            "Индивидуальный жилой дом",
+            "Квартира",
+            "Кафе",
+            "Общественное здание",
+            "Выставочный павильон",
+            "Офис",
+            "Другое"
+        ]
+    )
+
+    area = st.number_input(
+        "Общая площадь, м²",
+        min_value=1.0,
+        value=120.0,
+        step=5.0
+    )
+
+    floors = st.selectbox(
+        "Количество этажей",
+        [1, 2, 3, 4, 5]
+    )
+
+    city = st.text_input(
+        "Город строительства",
+        value="Алматы"
+    )
+
+    construction_rate = st.number_input(
+        "Ориентировочная стоимость строительства 1 м², ₸",
+        min_value=0,
+        value=250000,
+        step=10000
+    )
+
+    finishing = st.selectbox(
+        "Уровень отделки",
+        [
+            "Черновая отделка",
+            "Предчистовая отделка",
+            "Чистовая отделка",
+            "Премиальная отделка"
+        ]
+    )
+
+    additional = st.text_area(
+        "Дополнительные пожелания",
+        placeholder=(
+            "Например: гараж, терраса, панорамные окна, "
+            "ландшафтный дизайн..."
+        )
+    )
+
+    reserve_percent = st.slider(
+        "Резерв на непредвиденные расходы, %",
+        min_value=0,
+        max_value=30,
+        value=10
+    )
+
+    if st.button(
+        "Рассчитать бюджет",
+        type="primary",
+        use_container_width=True
+    ):
+        if budget <= 0 or construction_rate <= 0:
+            st.warning("Укажите бюджет и стоимость строительства за 1 м².")
+        else:
+            base_cost = area * construction_rate
+            reserve = base_cost * reserve_percent / 100
+            total_cost = base_cost + reserve
+            difference = budget - total_cost
+
+            st.session_state.budget_data = {
+                "budget": budget,
+                "base_cost": base_cost,
+                "reserve": reserve,
+                "total_cost": total_cost,
+                "difference": difference,
+                "area": area,
+                "rate": construction_rate,
+                "reserve_percent": reserve_percent,
+                "building": building,
+                "floors": floors,
+                "city": city,
+                "finishing": finishing,
+                "additional": additional
+            }
+
+    data = st.session_state.get("budget_data")
+
+    if data:
+        st.divider()
+        st.subheader("Результаты расчёта")
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            st.metric("Бюджет", f"{data['budget']:,.0f} ₸")
+
+        with col2:
+            st.metric("Расчётная стоимость", f"{data['total_cost']:,.0f} ₸")
+
+        st.metric("Разница", f"{data['difference']:,.0f} ₸")
+
+        if data["difference"] >= 0:
+            st.success(
+                "По заданной стоимости за м² бюджет покрывает "
+                "расчётную сумму."
+            )
+        else:
+            st.error(
+                "Бюджета не хватает на "
+                f"{abs(data['difference']):,.0f} ₸."
+            )
+
+        st.subheader("Структура расходов")
+
+        breakdown = {
+            "Основные строительные работы": 0.45,
+            "Фундамент и конструкции": 0.15,
+            "Кровля": 0.10,
+            "Инженерные системы": 0.15,
+            "Отделка": 0.10,
+            "Прочие расходы": 0.05
+        }
+
+        for name, share in breakdown.items():
+            amount = data["base_cost"] * share
+            st.write(f"**{name}:** {amount:,.0f} ₸")
+            st.progress(share)
+
+        st.write(f"**Резерв:** {data['reserve']:,.0f} ₸")
+
+        st.divider()
+
+        if st.button(
+            "Получить рекомендации ИИ",
+            use_container_width=True
+        ):
+            prompt = f"""
+Ты консультант по предварительной оценке
+стоимости архитектурных проектов.
+
+Проанализируй следующие данные:
+
+Тип объекта: {data['building']}
+Город: {data['city']}
+Площадь: {data['area']} м²
+Этажность: {data['floors']}
+Бюджет: {data['budget']} тенге
+Заданная стоимость 1 м²: {data['rate']} тенге
+Стоимость без резерва: {data['base_cost']} тенге
+Резерв: {data['reserve']} тенге
+Общая расчётная сумма: {data['total_cost']} тенге
+Разница с бюджетом: {data['difference']} тенге
+Отделка: {data['finishing']}
+Дополнительные пожелания: {data['additional']}
+
+Подготовь рекомендации:
+
+1. Хватает ли бюджета по указанной ставке.
+2. Какие статьи расходов требуют внимания.
+3. На чём допустимо экономить.
+4. Какие решения помогут уложиться в бюджет.
+5. Какие расходы часто забывают включить.
+6. Какие данные нужны для более точной сметы.
+
+Не выдавай расчёт за рыночную смету.
+Не придумывай актуальные цены.
+Учитывай, что стоимость 1 м² указал пользователь.
+Отдельно укажи, что земля, проектирование,
+подключение коммуникаций и благоустройство
+не включены в расчёт, если пользователь
+не включил их в свою ставку.
+
+Отвечай конкретно и структурированно.
+"""
+
+            with st.spinner("ИИ анализирует бюджет..."):
+                answer = generate_answer(
+                    prompt,
+                    max_tokens=1500
+                )
+
+                if answer:
+                    st.subheader("Рекомендации ИИ")
+                    st.markdown(answer)
+
+
+# =====================================================
+# 15. ИНСТРУМЕНТЫ АРХИТЕКТОРА
 # =====================================================
 
 elif page == "Инструменты":
@@ -1091,12 +1371,7 @@ elif page == "Инструменты":
         "Единицы измерения"
     ])
 
-    # ---------------------------------------------
-    # МАСШТАБ
-    # ---------------------------------------------
-
     with tool_tabs[0]:
-
         st.subheader("Перевод размеров по масштабу")
 
         scale_options = {
@@ -1122,26 +1397,17 @@ elif page == "Инструменты":
         )
 
         scale_value = scale_options[scale_name]
-
         real_value = drawing_value * scale_value
 
         col1, col2 = st.columns(2)
 
         with col1:
-            st.metric(
-                "Реальный размер",
-                f"{real_value / 100:.2f} м"
-            )
+            st.metric("Реальный размер", f"{real_value / 100:.2f} м")
 
         with col2:
-            st.metric(
-                "Реальный размер",
-                f"{real_value:.0f} см"
-            )
+            st.metric("Реальный размер", f"{real_value:.0f} см")
 
-        st.caption(
-            "Формула: размер на чертеже × знаменатель масштаба."
-        )
+        st.caption("Формула: размер на чертеже × знаменатель масштаба.")
 
         st.divider()
 
@@ -1172,17 +1438,9 @@ elif page == "Инструменты":
             / scale_options[target_scale]
         )
 
-        st.metric(
-            "Размер в новом масштабе",
-            f"{converted_length:.2f} см"
-        )
-
-    # ---------------------------------------------
-    # ПЛОЩАДЬ
-    # ---------------------------------------------
+        st.metric("Размер в новом масштабе", f"{converted_length:.2f} см")
 
     with tool_tabs[1]:
-
         st.subheader("Калькулятор площади")
 
         length = st.number_input(
@@ -1203,21 +1461,10 @@ elif page == "Инструменты":
 
         area = length * width
 
-        st.metric(
-            "Площадь прямоугольника",
-            f"{area:.2f} м²"
-        )
-
-        st.caption(
-            "Формула: длина × ширина."
-        )
-
-    # ---------------------------------------------
-    # ЕДИНИЦЫ ИЗМЕРЕНИЯ
-    # ---------------------------------------------
+        st.metric("Площадь прямоугольника", f"{area:.2f} м²")
+        st.caption("Формула: длина × ширина.")
 
     with tool_tabs[2]:
-
         st.subheader("Перевод единиц измерения")
 
         unit_value = st.number_input(
@@ -1228,7 +1475,7 @@ elif page == "Инструменты":
         )
 
         unit_type = st.selectbox(
-            "Выбери перевод",
+            "Выберите перевод",
             [
                 "Метры в сантиметры",
                 "Сантиметры в метры",
@@ -1248,14 +1495,11 @@ elif page == "Инструменты":
             "Миллиметры в метры": unit_value / 1000
         }
 
-        st.metric(
-            "Результат",
-            f"{conversions[unit_type]:.3f}"
-        )
+        st.metric("Результат", f"{conversions[unit_type]:.3f}")
 
 
 # =====================================================
-# СТРАНИЦА 6. СПРАВОЧНИК
+# 16. АРХИТЕКТУРНЫЙ СПРАВОЧНИК
 # =====================================================
 
 elif page == "Справочник":
@@ -1268,63 +1512,64 @@ elif page == "Справочник":
     )
 
     glossary = {
-        "Архитектурная композиция":
+        "Архитектурная композиция": (
             "Организация элементов здания или пространства "
-            "в единую художественную систему.",
-
-        "Функциональное зонирование":
-            "Разделение пространства на зоны по их назначению.",
-
-        "Генеральный план":
+            "в единую художественную систему."
+        ),
+        "Функциональное зонирование": (
+            "Разделение пространства на зоны по их назначению."
+        ),
+        "Генеральный план": (
             "Чертёж участка с расположением зданий, "
-            "проездов, дорожек и благоустройства.",
-
-        "Ситуационный план":
+            "проездов, дорожек и благоустройства."
+        ),
+        "Ситуационный план": (
             "Схема расположения проектируемого объекта "
-            "относительно окружающей территории.",
-
-        "Экспликация":
+            "относительно окружающей территории."
+        ),
+        "Экспликация": (
             "Перечень помещений с их номерами, названиями "
-            "и площадями.",
-
-        "Аннотация":
+            "и площадями."
+        ),
+        "Аннотация": (
             "Краткое описание архитектурного проекта, "
-            "его назначения и основных решений.",
-
-        "Фасад":
+            "его назначения и основных решений."
+        ),
+        "Фасад": (
             "Внешняя сторона здания, изображённая "
-            "в ортогональной проекции.",
-
-        "Разрез":
+            "в ортогональной проекции."
+        ),
+        "Разрез": (
             "Изображение здания, полученное условным "
-            "вертикальным рассечением.",
-
-        "План здания":
-            "Изображение здания в горизонтальном сечении.",
-
-        "Аксонометрия":
+            "вертикальным рассечением."
+        ),
+        "План здания": (
+            "Изображение здания в горизонтальном сечении."
+        ),
+        "Аксонометрия": (
             "Способ изображения объёмного объекта "
-            "на плоскости с сохранением трёх измерений.",
-
-        "Несущие конструкции":
+            "на плоскости с сохранением трёх измерений."
+        ),
+        "Несущие конструкции": (
             "Элементы здания, которые воспринимают "
-            "и передают нагрузки.",
-
-        "Малые архитектурные формы":
+            "и передают нагрузки."
+        ),
+        "Малые архитектурные формы": (
             "Небольшие объекты благоустройства: скамейки, "
-            "навесы, беседки, фонтаны и другие элементы.",
-
-        "Инсоляция":
+            "навесы, беседки, фонтаны и другие элементы."
+        ),
+        "Инсоляция": (
             "Облучение помещений и территории прямыми "
-            "солнечными лучами.",
-
-        "Эргономика":
+            "солнечными лучами."
+        ),
+        "Эргономика": (
             "Организация пространства с учётом удобства "
-            "и потребностей человека.",
-
-        "Масштаб":
+            "и потребностей человека."
+        ),
+        "Масштаб": (
             "Отношение размера изображения к реальному "
             "размеру объекта."
+        )
     }
 
     search_term = st.text_input(
@@ -1333,13 +1578,11 @@ elif page == "Справочник":
     )
 
     for term, definition in glossary.items():
-
         if (
             not search_term
             or search_term.lower() in term.lower()
             or search_term.lower() in definition.lower()
         ):
-
             with st.expander(term):
                 st.write(definition)
 
@@ -1357,13 +1600,11 @@ elif page == "Справочник":
     ]
 
     for scale, description in scale_data:
-        st.markdown(
-            f"- **{scale}**: {description}"
-        )
+        st.markdown(f"- **{scale}**: {description}")
 
 
 # =====================================================
-# ПОДВАЛ
+# 17. ПОДВАЛ
 # =====================================================
 
 st.divider()
@@ -1371,13 +1612,13 @@ st.divider()
 st.markdown(
     """
     <div style="text-align:center; padding:12px;">
-        <div style="color:#D9B7C5; font-weight:700;">
+        <div style="color:#0F172A; font-weight:700;">
             PLANWISE AI
         </div>
-        <div style="color:#9C8992; font-size:12px;">
+        <div style="color:#64748B; font-size:12px;">
             AI assistant for architectural design
         </div>
-        <div style="color:#75646C; font-size:11px; margin-top:8px;">
+        <div style="color:#94A3B8; font-size:11px; margin-top:8px;">
             ARCHMIND TEAM
         </div>
     </div>

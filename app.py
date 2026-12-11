@@ -1202,14 +1202,21 @@ if page == "Главная":
             ):
 
            st.markdown("""
-<div class="section-card">
-    <h2>PLANWISE AI</h2>
-    <div style="color:#dedada; font-size:17px;">
-        Интеллектуальная веб-платформа для предварительного
-        анализа архитектурных планов.
+            <div class="section-card">
+
+        <h2>PLANWISE AI</h2>
+
+        <div style="color:#dedada; font-size:17px;">
+
+            Интеллектуальная веб-платформа для предварительного
+
+            анализа архитектурных планов.
+
+        </div>
+
     </div>
-</div>
-""", unsafe_allow_html=True)
+
+    """, unsafe_allow_html=True)
 
         else:
 

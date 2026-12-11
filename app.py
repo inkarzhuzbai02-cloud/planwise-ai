@@ -150,7 +150,7 @@ PROMPT = """
 
 
 # =====================================================
-# 3. CSS ДИЗАЙН
+# 3. ДИЗАЙН
 # =====================================================
 
 st.markdown("""
@@ -274,12 +274,6 @@ div[data-testid="stDataFrame"] {
     border-radius: 12px;
 }
 
-.nav-label {
-    color: #bcaeb2;
-    font-size: 12px;
-    margin-bottom: 5px;
-}
-
 .footer {
     text-align: center;
     color: #a99da0;
@@ -371,7 +365,6 @@ def parse_area(value):
         )
 
         if match:
-
             return float(
                 match.group().replace(",", ".")
             )
@@ -395,7 +388,6 @@ def normalize_building_type(value):
         "многоквартирный дом",
         "многоквартирная квартира"
     ]:
-
         return "apartment"
 
     if value in [
@@ -410,7 +402,6 @@ def normalize_building_type(value):
         "коттедж",
         "частный жилой дом"
     ]:
-
         return "individual_house"
 
     return "unknown"
@@ -499,7 +490,6 @@ def get_apartment_data(result, requirements):
         ).upper().strip()
 
     if apartment_class not in ["III", "IV"]:
-
         apartment_class = None
 
     if not apartment_class:
@@ -573,12 +563,12 @@ def run_norm_check(result, requirements):
             item.get("window_area_m2")
         )
 
-        window_count = parse_area(
-            item.get("window_count")
-        )
-
         raw_detected = item.get(
             "windows_detected"
+        )
+
+        window_count = parse_area(
+            item.get("window_count")
         )
 
         if isinstance(raw_detected, bool):
@@ -591,7 +581,7 @@ def run_norm_check(result, requirements):
 
         else:
 
-            windows_detected = False
+            windows_detected = None
 
         room = Room(
             name=str(
@@ -735,16 +725,13 @@ def to_md(result, norm_result=None):
 # =====================================================
 
 if "recent_requests" not in st.session_state:
-
     st.session_state.recent_requests = []
 
 if "requirements_input" not in st.session_state:
-
     st.session_state.requirements_input = ""
 
 
 def set_requirement(value):
-
     st.session_state.requirements_input = value
 
 
@@ -772,7 +759,6 @@ def remember_request(value):
 st.markdown("""
 <div class="hero">
     <div class="hero-title">🏠 PLANWISE AI</div>
-
     <div class="hero-subtitle">
         Интеллектуальная платформа для анализа
         архитектурных планов
@@ -833,8 +819,6 @@ if page == "Главная":
         ["Русский", "Қазақша"]
     )
 
-    # История
-
     st.subheader("🕘 Последние запросы")
 
     recent = st.session_state.recent_requests
@@ -874,8 +858,6 @@ if page == "Главная":
             "Здесь появятся последние 5 запросов."
         )
 
-    # Шаблоны
-
     st.subheader("⚡ Быстрые шаблоны")
 
     templates = [
@@ -909,8 +891,6 @@ if page == "Главная":
 
     st.divider()
 
-    # Форма
-
     st.subheader("📐 Загрузка плана")
 
     file = st.file_uploader(
@@ -937,8 +917,6 @@ if page == "Главная":
             "Улучшить контраст изображения (OpenCV)",
             value=True
         )
-
-    # Кнопки
 
     col1, col2 = st.columns([3, 1])
 
@@ -1052,7 +1030,7 @@ if page == "Главная":
 
                 st.stop()
 
-        # Результаты
+        # Результаты анализа
 
         st.divider()
 
@@ -1201,22 +1179,14 @@ if page == "Главная":
                 recommendations, 1
             ):
 
-           st.markdown("""
-            <div class="section-card">
-
-        <h2>PLANWISE AI</h2>
-
-        <div style="color:#dedada; font-size:17px;">
-
-            Интеллектуальная веб-платформа для предварительного
-
-            анализа архитектурных планов.
-
-        </div>
-
-    </div>
-
-    """, unsafe_allow_html=True)
+                st.markdown(
+                    f"""
+                    <div class="section-card">
+                        <b>{i}.</b> {recommendation}
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
 
         else:
 
@@ -1307,7 +1277,7 @@ if page == "Главная":
                 f"Ошибка нормативной проверки: {error}"
             )
 
-        # Скачивание
+        # Скачивание отчёта
 
         st.divider()
 
@@ -1764,11 +1734,10 @@ elif page == "О проекте":
     st.markdown("""
     <div class="section-card">
         <h2>PLANWISE AI</h2>
-
-        <p>
-        Интеллектуальная веб-платформа для предварительного
-        анализа архитектурных планов.
-        </p>
+        <div style="color:#dedada; font-size:17px;">
+            Интеллектуальная веб-платформа для предварительного
+            анализа архитектурных планов.
+        </div>
     </div>
     """, unsafe_allow_html=True)
 

@@ -25,6 +25,10 @@ st.set_page_config(
 )
 
 MODEL = "gemini-3.6-flash"
+IMAGE_MODELS = [
+    "gemini-2.5-flash-image",
+    "imagen-3.0-generate-002"
+]
 
 
 # =====================================================
@@ -276,7 +280,7 @@ footer {
 
 
 # =====================================================
-# 3. GEMINI API
+# 3. GEMINI API (ТЕКСТ И ИЗОБРАЖЕНИЯ)
 # =====================================================
 
 def get_api_key():
@@ -358,6 +362,60 @@ def generate_answer(prompt, image=None, max_tokens=8192, thinking_level="MEDIUM"
 
     except Exception as error:
         st.error(f"Ошибка Gemini API: {error}")
+        return None
+
+
+def generate_concept_image(prompt):
+    api_key = get_api_key()
+
+    if not api_key:
+        st.error(
+            "Не найден GEMINI_API_KEY. "
+            "Добавьте ключ в Secrets проекта Streamlit."
+        )
+        return None
+
+    try:
+        client = get_client(api_key)
+
+        for img_model in IMAGE_MODELS:
+            try:
+                if img_model.startswith("imagen-"):
+                    result = client.models.generate_images(
+                        model=img_model,
+                        prompt=prompt,
+                        config=types.GenerateImagesConfig(
+                            number_of_images=1,
+                            aspect_ratio="16:9"
+                        )
+                    )
+                    if result.generated_images:
+                        img_bytes = result.generated_images[0].image.image_bytes
+                        return Image.open(io.BytesIO(img_bytes))
+                else:
+                    response = client.models.generate_content(
+                        model=img_model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            response_modalities=["IMAGE"]
+                        )
+                    )
+                    if response.candidates:
+                        for part in response.candidates[0].content.parts:
+                            inline = getattr(part, "inline_data", None)
+                            if inline and getattr(inline, "data", None):
+                                return Image.open(io.BytesIO(inline.data))
+            except Exception:
+                continue
+
+        st.warning(
+            "Не удалось сгенерировать изображение для выбранной модели. "
+            "Проверьте доступ к модели генерации изображений в вашем API-ключе."
+        )
+        return None
+
+    except Exception as error:
+        st.error(f"Ошибка при генерации изображения: {error}")
         return None
 
 
@@ -1236,7 +1294,8 @@ elif page == "Генератор идей":
 
     st.write(
         "Создайте концепцию здания, фасада или "
-        "архитектурного пространства."
+        "архитектурного пространства и при необходимости "
+        "сгенерируйте визуальный эскиз."
     )
 
     project_type = st.selectbox(
@@ -1335,23 +1394,47 @@ elif page == "Генератор идей":
 
             if answer:
                 st.session_state.idea_result = answer
+                st.session_state.pop("idea_image", None)
 
     if st.session_state.get("idea_result"):
         st.markdown("## Архитектурная концепция")
         st.markdown(st.session_state.idea_result)
 
-        md_doc = make_text_md(
-            "Архитектурная концепция",
-            f"Проект: {project_type} · Стиль: {style} · Локация: {project_location or 'Не указано'}",
-            st.session_state.idea_result
-        )
-        st.download_button(
-            label="Скачать концепцию (.md)",
-            data=md_doc.encode("utf-8"),
-            file_name="planwise_concept.md",
-            mime="text/markdown",
-            use_container_width=True
-        )
+        btn_img, btn_dl = st.columns(2)
+
+        with btn_img:
+            if st.button("Сгенерировать эскиз", use_container_width=True):
+                visual_prompt = (
+                    f"Architectural concept sketch and clean exterior/spatial visualization. "
+                    f"Project type: {project_type}. "
+                    f"Architectural style: {style}. "
+                    f"Location context: {project_location or 'natural daylight environment'}. "
+                    f"Concept details: {project_purpose or st.session_state.idea_result[:500]}. "
+                    f"Clear architectural proportions, realistic materials, natural lighting, no text or watermarks."
+                )
+                with st.spinner("Создаю визуальный эскиз..."):
+                    concept_img = generate_concept_image(visual_prompt)
+                    if concept_img is not None:
+                        st.session_state.idea_image = concept_img
+
+        with btn_dl:
+            md_doc = make_text_md(
+                "Архитектурная концепция",
+                f"Проект: {project_type} · Стиль: {style} · Локация: {project_location or 'Не указано'}",
+                st.session_state.idea_result
+            )
+            st.download_button(
+                label="Скачать концепцию (.md)",
+                data=md_doc.encode("utf-8"),
+                file_name="planwise_concept.md",
+                mime="text/markdown",
+                use_container_width=True
+            )
+
+        if st.session_state.get("idea_image") is not None:
+            st.subheader("Концептуальный визуальный эскиз")
+            st.image(st.session_state.idea_image, use_container_width=True)
+            st.caption("Предварительный концептуальный эскиз ИИ — носит иллюстративный характер.")
 
 
 # =====================================================

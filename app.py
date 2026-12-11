@@ -7,6 +7,7 @@ import re
 import cv2
 import fitz
 import numpy as np
+import pandas as pd
 import streamlit as st
 from google import genai
 from google.genai import types
@@ -37,9 +38,16 @@ IMAGE_MODELS = [
 
 UI_TEXT = {
     "ru": {
-        "kicker": "Architectural Studio · Light Edition",
+        "kicker": "ARCHMIND TEAM · Architectural Studio",
         "title": "PLANWISE AI",
-        "subtitle": "AI-помощник для архитектурного проектирования",
+        "subtitle": "PLANWISE AI — твой архитектурный помощник: расчёты, планировки, масштаб и бюджет в одном месте",
+        "hero_lead": (
+            "Прикладной веб-инструмент для работы с архитектурными задачами: баланс площадей, "
+            "предварительная смета и графики, перевод масштабов, анализ чертежей и концептуальные эскизы."
+        ),
+        "menu_toggle": "☰ Меню",
+        "menu_title": "Навигация по разделам",
+        "go_home": "На главную",
         "lang_label": "Язык / Тіл",
         "lang_names": {"ru": "Русский", "kk": "Қазақша"},
         "ai_lang_rule": "Отвечай строго на русском языке.",
@@ -52,19 +60,28 @@ UI_TEXT = {
             "Ответ достиг лимита max_output_tokens и мог обрезаться. "
             "Уточните запрос или разбейте задачу на части."
         ),
+        "home_cards_title": "Основные модули",
+        "home_open_btn": "Открыть раздел",
+        "home_highlights_title": "Почему это инструмент, а не просто чат",
+        "home_highlights": [
+            ("Живые расчёты и смета", "Формулы масштаба, площадей и бюджета в тенге (₸) с расчётом остатка и ориентира по м²."),
+            ("Таблицы и графики", "Интерактивная экспликация помещений, доли зон и диаграммы распределения расходов."),
+            ("Работа с чертежом и эскиз", "Предобработка контраста (CLAHE), сводная таблица разбора, экспорт в .md и визуальный эскиз."),
+        ],
         "nav": [
-            ("analysis", "Анализ плана", "Планировки и чертежи"),
-            ("chat", "ИИ-архитектор", "Консультации и разбор"),
-            ("planner", "Планировщик", "Зонирование и состав"),
-            ("ideas", "Генератор идей", "Концепции и объёмы"),
-            ("budget", "Бюджет проекта", "Оценка в тенге"),
-            ("tools", "Инструменты", "Масштаб и расчёты"),
+            ("home", "Главная", "Старт и обзор модулей"),
+            ("analysis", "Анализ плана", "Чертёж, таблица и разбор"),
+            ("planner", "Планировщик", "Экспликация и график"),
+            ("budget", "Бюджет проекта", "Смета и график в ₸"),
+            ("tools", "Инструменты", "Масштаб, площадь и единицы"),
+            ("ideas", "Генератор идей", "Концепции и эскиз"),
             ("glossary", "Справочник", "Термины и масштабы"),
+            ("chat", "ИИ-архитектор", "Точечные консультации"),
         ],
         "analysis_title": "Анализ архитектурного плана",
         "analysis_desc": (
             "Загрузите чертёж или планировку. Система оценит помещения, "
-            "функциональные зоны, связи, недостатки и даст развёрнутые рекомендации."
+            "функциональные зоны, связи, недостатки и сформирует таблицу и рекомендации."
         ),
         "upload_plan": "Загрузите план (изображение или PDF)",
         "focus_caption": "Быстрый фокус для анализа (подставит текст в требования):",
@@ -84,13 +101,16 @@ UI_TEXT = {
             "Например: одноэтажный жилой дом, "
             "нужна оценка приватной зоны, проходов и естественного света..."
         ),
-        "enhance_label": "Улучшить контраст изображения перед анализом",
+        "enhance_label": "Улучшить контраст изображения перед анализом (CLAHE)",
         "loaded_plan": "Загруженный чертёж",
         "start_analysis": "Начать анализ",
         "analyzing_spinner": "ИИ анализирует архитектурный план...",
         "json_parse_err": "Не удалось обработать результат",
         "ai_raw_label": "Ответ ИИ",
         "result_title": "Результат анализа",
+        "metric_rooms_cnt": "Помещений в разборе",
+        "metric_probs_cnt": "Замечено проблем",
+        "metric_recs_cnt": "Рекомендаций",
         "summary_kicker": "Сводка",
         "summary_title": "Общая характеристика",
         "obj_info_title": "Информация об объекте",
@@ -100,7 +120,7 @@ UI_TEXT = {
             ("Количество этажей", "floors"),
             ("Описание", "description"),
         ],
-        "rooms_title": "Помещения",
+        "rooms_title": "Помещения и сводная таблица",
         "room_area": "Площадь",
         "room_zone": "Функциональная зона",
         "no_rooms": "Помещения не определены.",
@@ -110,7 +130,7 @@ UI_TEXT = {
         "priority_kicker": "Приоритет",
         "problem_label": "Проблема",
         "advice_label": "Рекомендация",
-        "no_problems": "ИИ не выявил явных проблем по доступной информации.",
+        "no_problems": "Явных проблем по доступной информации не выявлено.",
         "recs_title": "Рекомендации по улучшению планировки",
         "rec_kicker": "Рекомендация",
         "no_recs": "Рекомендации отсутствуют.",
@@ -118,8 +138,8 @@ UI_TEXT = {
         "reset_result": "Сбросить результат",
         "chat_title": "Чат с ИИ-архитектором",
         "chat_desc": (
-            "Задавайте вопросы по архитектуре, планировкам, "
-            "композиции, материалам и проектированию."
+            "Вспомогательный модуль для точечных вопросов по архитектуре, "
+            "композиции, материалам и оформлению чертежей."
         ),
         "clear_chat": "Очистить переписку",
         "quick_q_caption": "Быстрые вопросы для старта:",
@@ -131,10 +151,10 @@ UI_TEXT = {
         ],
         "chat_thinking": "ИИ готовит ответ...",
         "chat_placeholder": "Напишите свой вопрос...",
-        "planner_title": "Планировочный помощник",
+        "planner_title": "Планировщик и баланс площадей",
         "planner_desc": (
-            "Укажите параметры объекта, чтобы получить "
-            "предложение по составу помещений и зонированию."
+            "Задайте параметры объекта и таблицу помещений: система в реальном времени "
+            "посчитает суммы по зонам, остаток площади и построит графики."
         ),
         "building_type_label": "Тип объекта",
         "planner_buildings": [
@@ -147,23 +167,37 @@ UI_TEXT = {
             "Офис",
             "Другое",
         ],
-        "total_area_label": "Желаемая общая площадь, м²",
+        "total_area_label": "Целевая общая площадь, м²",
         "floors_label": "Количество этажей",
-        "rooms_needed_label": "Какие помещения нужны?",
-        "rooms_needed_placeholder": (
-            "Например: гостиная, кухня, спальня, "
-            "санузел, гардеробная, терраса..."
-        ),
-        "special_req_label": "Дополнительные пожелания",
+        "preset_label": "Быстрый шаблон экспликации",
+        "presets": {
+            "house_120": "Жилой дом (120 м²)",
+            "flat_65": "Квартира (65 м²)",
+            "cafe_90": "Кафе (90 м²)",
+        },
+        "explication_title": "Таблица экспликации помещений (можно редактировать)",
+        "col_room": "Помещение",
+        "col_zone": "Зона",
+        "col_area": "Площадь, м²",
+        "col_share": "Доля в сумме, %",
+        "col_floor": "Этаж",
+        "col_desc": "Описание",
+        "zones_list": ["Жилая / Основная", "Общественная", "Санузел / Тех", "Вспомогательная"],
+        "sum_rooms_metric": "Сумма помещений",
+        "balance_metric": "Остаток / Перерасход",
+        "allowance_metric": "Припуск стены/узлы (~12%)",
+        "over_area_warn": "Сумма площадей помещений превышает целевую общую площадь!",
+        "chart_rooms_title": "Площади по помещениям, м²",
+        "chart_zones_title": "Распределение по зонам, м²",
+        "special_req_label": "Дополнительные пожелания для проверки ИИ",
         "special_req_placeholder": (
             "Например: панорамные окна, открытая кухня, "
             "отдельный вход, терраса..."
         ),
-        "create_plan_btn": "Создать планировочное предложение",
-        "need_rooms_warn": "Укажите список необходимых помещений.",
-        "planner_spinner": "Подбираю состав помещений...",
-        "planner_result_title": "Планировочное предложение",
-        "download_plan": "Скачать предложение (.md)",
+        "create_plan_btn": "Проверить зонирование и логику через ИИ",
+        "planner_spinner": "Анализирую баланс площадей и зонирование...",
+        "planner_result_title": "Экспертная оценка планировки",
+        "download_plan": "Скачать разбор (.md)",
         "ideas_title": "Генератор архитектурных идей",
         "ideas_desc": (
             "Создайте концепцию здания, фасада или "
@@ -213,11 +247,10 @@ UI_TEXT = {
         "download_idea": "Скачать концепцию (.md)",
         "sketch_title": "Концептуальный визуальный эскиз",
         "sketch_caption": "Предварительный концептуальный эскиз ИИ — носит иллюстративный характер.",
-        "budget_title": "Расчёт бюджета строительства",
+        "budget_title": "Бюджет и предварительная смета строительства",
         "budget_desc": (
-            "Укажите бюджет и параметры здания. "
-            "Система рассчитает предварительную стоимость "
-            "и подготовит рекомендации."
+            "Задайте бюджет и ставку за 1 м²: калькулятор сразу построит таблицу сметы, "
+            "график статей расходов и покажет запас или дефицит средств."
         ),
         "budget_input_label": "Бюджет, ₸",
         "budget_buildings": [
@@ -242,19 +275,24 @@ UI_TEXT = {
         "additional_label": "Дополнительные пожелания",
         "additional_placeholder": (
             "Например: гараж, терраса, панорамные окна, "
-            "ландшафтный дизайн..."
+            "ландшафт дизайны..."
         ),
         "reserve_label": "Резерв на непредвиденные расходы, %",
-        "calc_budget_btn": "Рассчитать бюджет",
+        "calc_budget_btn": "Рассчитать смету и график",
         "reset_budget_btn": "Сбросить расчёт",
         "budget_warn": "Укажите бюджет и стоимость строительства за 1 м².",
         "budget_res_title": "Результаты расчёта",
         "metric_budget": "Бюджет",
-        "metric_total": "Расчётная стоимость",
+        "metric_total": "Итого с резервом",
         "metric_diff": "Разница",
+        "metric_affordable_area": "Ориентир по м² в бюджете",
         "budget_ok": "По заданной стоимости за м² бюджет покрывает расчётную сумму.",
         "budget_short": "Бюджета не хватает на",
-        "breakdown_title": "Структура расходов",
+        "breakdown_title": "Таблица сметы и график статей расходов",
+        "col_item": "Статья расходов",
+        "col_share_pct": "Доля, %",
+        "col_amount_kzt": "Сумма, ₸",
+        "chart_budget_title": "Распределение базовых затрат по статьям, ₸",
         "breakdown_items": [
             ("Основные строительные работы", 0.45),
             ("Фундамент и конструкции", 0.15),
@@ -263,7 +301,7 @@ UI_TEXT = {
             ("Отделка", 0.10),
             ("Прочие расходы", 0.05),
         ],
-        "reserve_line": "Резерв",
+        "reserve_line": "Резерв на непредвиденные расходы",
         "ai_budget_btn": "Получить рекомендации ИИ",
         "budget_spinner": "ИИ анализирует бюджет...",
         "ai_budget_title": "Рекомендации ИИ",
@@ -302,7 +340,7 @@ UI_TEXT = {
         "search_placeholder": "Например: фасад, разрез, инсоляция...",
         "popular_scales": "Популярные масштабы",
         "scale_unit_hint": "1 см на чертеже =",
-        "footer_sub": "AI assistant for architectural design",
+        "footer_sub": "PLANWISE AI — твой помощник в проектировании",
         "default_val": "Не указано",
         "glossary": {
             "Архитектурная композиция": "Организация элементов здания или пространства в единую художественную систему.",
@@ -323,9 +361,16 @@ UI_TEXT = {
         },
     },
     "kk": {
-        "kicker": "Architectural Studio · Light Edition",
+        "kicker": "ARCHMIND TEAM · Architectural Studio",
         "title": "PLANWISE AI",
-        "subtitle": "Сәулеттік жобалауға арналған ЖИ-көмекші",
+        "subtitle": "PLANWISE AI — сенің сәулеттік көмекшің: есептер, жоспарлар, масштаб және бюджет бір жерде",
+        "hero_lead": (
+            "Сәулеттік жобалауға арналған қолданбалы веб-құрал: аудан теңгерімі, "
+            "алдын ала смета мен графиктер, масштаб есептері, сызба талдауы және көрнекі нобайлар."
+        ),
+        "menu_toggle": "☰ Мәзір",
+        "menu_title": "Бөлімдер бойынша шарлау",
+        "go_home": "Басты бетке",
         "lang_label": "Тіл / Язык",
         "lang_names": {"ru": "Русский", "kk": "Қазақша"},
         "ai_lang_rule": "Жауапты қатаң түрде қазақ тілінде бер.",
@@ -338,19 +383,28 @@ UI_TEXT = {
             "Жауап max_output_tokens лимитіне жетіп, қысқарып қалуы мүмкін. "
             "Сұранысты нақтылаңыз немесе бөлікке бөліңіз."
         ),
+        "home_cards_title": "Негізгі бөлімдер",
+        "home_open_btn": "Бөлімді ашу",
+        "home_highlights_title": "Неліктен бұл жай ғана чат емес, нақты құрал",
+        "home_highlights": [
+            ("Нақты есептер мен смета", "Масштаб, аудан және теңгемен (₸) бюджет формулалары, қалдық пен м² бағдары."),
+            ("Кестелер мен графиктер", "Бөлмелер экспликациясы, аймақтар үлесі және шығындар диаграммасы."),
+            ("Сызба және нобай", "Контрасты күшейту (CLAHE), талдау кестесі, .md экспорты және көрнекі нобай."),
+        ],
         "nav": [
-            ("analysis", "Жоспарды талдау", "Жоспарлар мен сызбалар"),
-            ("chat", "ЖИ-сәулетші", "Кеңес және талдау"),
-            ("planner", "Жоспарлаушы", "Аймақтау және құрам"),
-            ("ideas", "Идеялар генераторы", "Тұжырымдама және пішін"),
-            ("budget", "Жоба бюджеті", "Теңгемен бағалау"),
-            ("tools", "Құралдар", "Масштаб және есептер"),
+            ("home", "Басты бет", "Шолу және бөлімдер"),
+            ("analysis", "Жоспарды талдау", "Сызба, кесте және талдау"),
+            ("planner", "Жоспарлаушы", "Экспликация және график"),
+            ("budget", "Жоба бюджеті", "Смета және график (₸)"),
+            ("tools", "Құралдар", "Масштаб, аудан және бірлік"),
+            ("ideas", "Идеялар генераторы", "Тұжырымдама және нобай"),
             ("glossary", "Анықтамалық", "Терминдер және масштаб"),
+            ("chat", "ЖИ-сәулетші", "Нақты кеңестер"),
         ],
         "analysis_title": "Сәулеттік жоспарды талдау",
         "analysis_desc": (
             "Сызбаны немесе жоспарды жүктеңіз. Жүйе бөлмелерді, "
-            "функционалдық аймақтарды, байланыстарды, кемшіліктерді бағалап, кеңейтілген кеңес береді."
+            "функционалдық аймақтарды, байланыстарды, кемшіліктерді бағалап, кесте мен кеңес береді."
         ),
         "upload_plan": "Жоспарды жүктеңіз (сурет немесе PDF)",
         "focus_caption": "Талдау бағытын жылдам таңдау (мәтінді талаптарға қояды):",
@@ -370,13 +424,16 @@ UI_TEXT = {
             "Мысалы: бір қабатты тұрғын үй, "
             "жеке аймақты, өткелдерді және табиғи жарықты бағалау керек..."
         ),
-        "enhance_label": "Талдау алдында сурет контрастын жақсарту",
+        "enhance_label": "Талдау алдында сурет контрастын жақсарту (CLAHE)",
         "loaded_plan": "Жүктелген сызба",
         "start_analysis": "Талдауды бастау",
         "analyzing_spinner": "ЖИ сәулеттік жоспарды талдап жатыр...",
         "json_parse_err": "Нәтижені өңдеу мүмкін болмады",
         "ai_raw_label": "ЖИ жауабы",
         "result_title": "Талдау нәтижесі",
+        "metric_rooms_cnt": "Талданған бөлмелер",
+        "metric_probs_cnt": "Табылған кемшіліктер",
+        "metric_recs_cnt": "Ұсыныстар саны",
         "summary_kicker": "Қорытынды",
         "summary_title": "Жалпы сипаттама",
         "obj_info_title": "Нысан туралы мәлімет",
@@ -386,7 +443,7 @@ UI_TEXT = {
             ("Қабат саны", "floors"),
             ("Сипаттама", "description"),
         ],
-        "rooms_title": "Бөлмелер",
+        "rooms_title": "Бөлмелер және жиынтық кесте",
         "room_area": "Ауданы",
         "room_zone": "Функционалдық аймақ",
         "no_rooms": "Бөлмелер анықталған жоқ.",
@@ -404,8 +461,8 @@ UI_TEXT = {
         "reset_result": "Нәтижені тазарту",
         "chat_title": "ЖИ-сәулетшімен чат",
         "chat_desc": (
-            "Сәулет, жоспарлау, композиция, "
-            "материалдар және жобалау бойынша сұрақ қойыңыз."
+            "Сәулет, композиция, материалдар және сызба рәсімдеу "
+            "бойынша нақты сұрақтарға арналған көмекші бөлім."
         ),
         "clear_chat": "Хат алмасуды тазарту",
         "quick_q_caption": "Бастауға арналған жылдам сұрақтар:",
@@ -417,10 +474,10 @@ UI_TEXT = {
         ],
         "chat_thinking": "ЖИ жауап дайындап жатыр...",
         "chat_placeholder": "Сұрағыңызды жазыңыз...",
-        "planner_title": "Жоспарлау көмекшісі",
+        "planner_title": "Жоспарлаушы және аудан теңгерімі",
         "planner_desc": (
-            "Бөлмелер құрамы мен аймақтау бойынша ұсыныс алу үшін "
-            "нысан параметрлерін көрсетіңіз."
+            "Нысан параметрлері мен бөлмелер кестесін көрсетіңіз: жүйе нақты уақытта "
+            "аймақтар сомасын, аудан қалдығын есептеп, графиктер салады."
         ),
         "building_type_label": "Нысан түрі",
         "planner_buildings": [
@@ -433,23 +490,37 @@ UI_TEXT = {
             "Кеңсе",
             "Басқа",
         ],
-        "total_area_label": "Қажетті жалпы аудан, м²",
+        "total_area_label": "Мақсатты жалпы аудан, м²",
         "floors_label": "Қабат саны",
-        "rooms_needed_label": "Қандай бөлмелер қажет?",
-        "rooms_needed_placeholder": (
-            "Мысалы: қонақ бөлме, асүй, жатын бөлме, "
-            "санитарлық торап, гардероб, терраса..."
-        ),
-        "special_req_label": "Қосымша тілектер",
+        "preset_label": "Экспликацияның жылдам үлгісі",
+        "presets": {
+            "house_120": "Тұрғын үй (120 м²)",
+            "flat_65": "Пәтер (65 м²)",
+            "cafe_90": "Кафе (90 м²)",
+        },
+        "explication_title": "Бөлмелер экспликациясы кестесі (өзгертуге болады)",
+        "col_room": "Бөлме",
+        "col_zone": "Аймақ",
+        "col_area": "Ауданы, м²",
+        "col_share": "Сомадағы үлесі, %",
+        "col_floor": "Қабат",
+        "col_desc": "Сипаттама",
+        "zones_list": ["Тұрғын / Негізгі", "Қоғамдық", "Санитарлық / Тех", "Қосалқы"],
+        "sum_rooms_metric": "Бөлмелер сомасы",
+        "balance_metric": "Қалдық / Артық аудан",
+        "allowance_metric": "Қабырға/торап қоры (~12%)",
+        "over_area_warn": "Бөлмелер ауданының қосындысы мақсатты жалпы ауданнан асып кетті!",
+        "chart_rooms_title": "Бөлмелер бойынша аудан, м²",
+        "chart_zones_title": "Аймақтар бойынша бөлініс, м²",
+        "special_req_label": "ЖИ талдауына қосымша тілектер",
         "special_req_placeholder": (
             "Мысалы: панорамалық терезелер, ашық асүй, "
             "бөлек кіру, терраса..."
         ),
-        "create_plan_btn": "Жоспарлау ұсынысын жасау",
-        "need_rooms_warn": "Қажетті бөлмелер тізімін көрсетіңіз.",
-        "planner_spinner": "Бөлмелер құрамын таңдап жатырмын...",
-        "planner_result_title": "Жоспарлау ұсынысы",
-        "download_plan": "Ұсынысты жүктеу (.md)",
+        "create_plan_btn": "Аймақтау мен логиканы ЖИ арқылы тексеру",
+        "planner_spinner": "Аудан теңгерімі мен аймақтау талдануда...",
+        "planner_result_title": "Жоспарлауға сараптамалық баға",
+        "download_plan": "Талдауды жүктеу (.md)",
         "ideas_title": "Сәулеттік идеялар генераторы",
         "ideas_desc": (
             "Ғимараттың, қасбеттің немесе кеңістіктің тұжырымдамасын жасаңыз "
@@ -498,10 +569,10 @@ UI_TEXT = {
         "download_idea": "Тұжырымдаманы жүктеу (.md)",
         "sketch_title": "Тұжырымдамалық көрнекі нобай",
         "sketch_caption": "ЖИ жасаған алдын ала тұжырымдамалық нобай — иллюстрациялық мақсатта.",
-        "budget_title": "Құрылыс бюджетін есептеу",
+        "budget_title": "Бюджет және құрылыстың алдын ала сметасы",
         "budget_desc": (
-            "Бюджет пен ғимарат параметрлерін көрсетіңіз. "
-            "Жүйе болжамды құнды есептеп, кеңес береді."
+            "Бюджет пен 1 м² құнын көрсетіңіз: калькулятор бірден смета кестесін, "
+            "шығын баптарының графигін жасап, қаржының артық не тапшы екенін көрсетеді."
         ),
         "budget_input_label": "Бюджет, ₸",
         "budget_buildings": [
@@ -529,16 +600,21 @@ UI_TEXT = {
             "ландшафт дизайны..."
         ),
         "reserve_label": "Күтпеген шығындар резерві, %",
-        "calc_budget_btn": "Бюджетті есептеу",
+        "calc_budget_btn": "Смета мен графикті есептеу",
         "reset_budget_btn": "Есепті тазарту",
         "budget_warn": "Бюджетті және 1 м² құнын көрсетіңіз.",
         "budget_res_title": "Есептеу нәтижелері",
         "metric_budget": "Бюджет",
-        "metric_total": "Есептелген құн",
+        "metric_total": "Резервпен қоса барлығы",
         "metric_diff": "Айырмасы",
+        "metric_affordable_area": "Бюджетке сыятын шамалы м²",
         "budget_ok": "Көрсетілген 1 м² құны бойынша бюджет есептелген соманы жабады.",
         "budget_short": "Бюджет мына сомаға жетпейді:",
-        "breakdown_title": "Шығындар құрылымы",
+        "breakdown_title": "Смета кестесі және шығын баптарының графигі",
+        "col_item": "Шығын бабы",
+        "col_share_pct": "Үлесі, %",
+        "col_amount_kzt": "Сомасы, ₸",
+        "chart_budget_title": "Негізгі шығындардың баптар бойынша бөлінісі, ₸",
         "breakdown_items": [
             ("Негізгі құрылыс жұмыстары", 0.45),
             ("Іргетас және конструкциялар", 0.15),
@@ -547,7 +623,7 @@ UI_TEXT = {
             ("Әрлеу жұмыстары", 0.10),
             ("Өзге шығындар", 0.05),
         ],
-        "reserve_line": "Резерв",
+        "reserve_line": "Күтпеген шығындар резерві",
         "ai_budget_btn": "ЖИ кеңесін алу",
         "budget_spinner": "ЖИ бюджетті талдап жатыр...",
         "ai_budget_title": "ЖИ кеңестері",
@@ -586,7 +662,7 @@ UI_TEXT = {
         "search_placeholder": "Мысалы: қасбет, қима, инсоляция...",
         "popular_scales": "Жиі қолданылатын масштабтар",
         "scale_unit_hint": "Сызбадағы 1 см =",
-        "footer_sub": "AI assistant for architectural design",
+        "footer_sub": "PLANWISE AI — сенің жобалау көмекшің",
         "default_val": "Көрсетілмеген",
         "glossary": {
             "Сәулет композициясы": "Ғимарат немесе кеңістік элементтерін біртұтас көркем жүйеге біріктіру.",
@@ -619,6 +695,60 @@ def tr(key):
     lang = get_lang()
     pack = UI_TEXT.get(lang, UI_TEXT["ru"])
     return pack.get(key, UI_TEXT["ru"].get(key, key))
+
+
+def get_preset_rows(preset_key, lang):
+    zones = UI_TEXT[lang]["zones_list"]
+    z_live, z_pub, z_wet, z_aux = zones[0], zones[1], zones[2], zones[3]
+
+    if lang == "kk":
+        if preset_key == "flat_65":
+            return [
+                {"room": "Қонақ бөлме-асүй", "zone": z_pub, "area": 24.0, "floor": 1},
+                {"room": "Жатын бөлме", "zone": z_live, "area": 16.0, "floor": 1},
+                {"room": "Балалар бөлмесі", "zone": z_live, "area": 12.0, "floor": 1},
+                {"room": "Санитарлық торап", "zone": z_wet, "area": 5.0, "floor": 1},
+                {"room": "Дәліз / Гардероб", "zone": z_aux, "area": 8.0, "floor": 1},
+            ]
+        if preset_key == "cafe_90":
+            return [
+                {"room": "Негізгі зал", "zone": z_pub, "area": 45.0, "floor": 1},
+                {"room": "Асүй / Дайындау", "zone": z_wet, "area": 22.0, "floor": 1},
+                {"room": "Қойма және персонал", "zone": z_aux, "area": 13.0, "floor": 1},
+                {"room": "Санитарлық торап", "zone": z_wet, "area": 10.0, "floor": 1},
+            ]
+        return [
+            {"room": "Қонақ бөлме + асүй", "zone": z_pub, "area": 38.0, "floor": 1},
+            {"room": "Негізгі жатын бөлме", "zone": z_live, "area": 18.0, "floor": 1},
+            {"room": "Жатын бөлме 2", "zone": z_live, "area": 14.0, "floor": 1},
+            {"room": "Жатын бөлме 3", "zone": z_live, "area": 13.0, "floor": 1},
+            {"room": "Санитарлық тораптар", "zone": z_wet, "area": 9.0, "floor": 1},
+            {"room": "Холл / Қазандық / Қойма", "zone": z_aux, "area": 16.0, "floor": 1},
+        ]
+
+    if preset_key == "flat_65":
+        return [
+            {"room": "Гостиная-кухня", "zone": z_pub, "area": 24.0, "floor": 1},
+            {"room": "Спальня", "zone": z_live, "area": 16.0, "floor": 1},
+            {"room": "Детская", "zone": z_live, "area": 12.0, "floor": 1},
+            {"room": "Санузел", "zone": z_wet, "area": 5.0, "floor": 1},
+            {"room": "Прихожая / Гардероб", "zone": z_aux, "area": 8.0, "floor": 1},
+        ]
+    if preset_key == "cafe_90":
+        return [
+            {"room": "Зал гостей", "zone": z_pub, "area": 45.0, "floor": 1},
+            {"room": "Кухня / Цех", "zone": z_wet, "area": 22.0, "floor": 1},
+            {"room": "Склад и персонал", "zone": z_aux, "area": 13.0, "floor": 1},
+            {"room": "Санузлы", "zone": z_wet, "area": 10.0, "floor": 1},
+        ]
+    return [
+        {"room": "Гостиная + кухня", "zone": z_pub, "area": 38.0, "floor": 1},
+        {"room": "Мастер-спальня", "zone": z_live, "area": 18.0, "floor": 1},
+        {"room": "Спальня 2", "zone": z_live, "area": 14.0, "floor": 1},
+        {"room": "Спальня 3", "zone": z_live, "area": 13.0, "floor": 1},
+        {"room": "Санузлы", "zone": z_wet, "area": 9.0, "floor": 1},
+        {"room": "Холл / Котельная / Кладовая", "zone": z_aux, "area": 16.0, "floor": 1},
+    ]
 
 
 # =====================================================
@@ -681,7 +811,7 @@ div[data-testid="stChatInput"] textarea::placeholder {
 .studio-header {
     border-bottom: 1px solid #E2E8F0;
     padding-bottom: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .studio-kicker {
@@ -707,10 +837,30 @@ div[data-testid="stChatInput"] textarea::placeholder {
 }
 
 .subtitle {
-    color: #64748B;
+    color: #475569;
     font-size: 14px;
-    margin-top: 4px;
+    margin-top: 5px;
     margin-bottom: 0;
+    font-weight: 500;
+}
+
+.hero-box {
+    background: linear-gradient(135deg, #FFFFFF 0%, #F0FDFA 100%);
+    border: 1px solid #CCFBF1;
+    border-left: 4px solid #0F766E;
+    border-radius: 12px;
+    padding: 20px 22px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+.drawer-panel {
+    background-color: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07);
 }
 
 .stTextArea label,
@@ -809,6 +959,7 @@ div.stButton > button[kind="primary"]:hover {
     border-radius: 10px;
     padding: 16px 18px;
     margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 .section-card-accent {
@@ -832,6 +983,7 @@ div[data-testid="stMetric"] {
     border: 1px solid #E2E8F0;
     padding: 14px 16px;
     border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 div[data-testid="stFileUploader"] {
@@ -1229,8 +1381,26 @@ def make_text_md(title, subtitle, body):
     return f"# PLANWISE AI\n## {title}\n*{subtitle}*\n\n{body}\n"
 
 
+def navigate_to(page_key):
+    st.session_state.current_page_key = page_key
+    st.session_state.burger_open = False
+    st.rerun()
+
+
 def show_analysis(result):
     st.markdown(f"## {html.escape(tr('result_title'))}")
+
+    rooms = [r for r in safe_list(result.get("rooms")) if isinstance(r, dict)]
+    problems = safe_list(result.get("problems"))
+    recommendations = safe_list(result.get("recommendations"))
+
+    k1, k2, k3 = st.columns(3)
+    with k1:
+        st.metric(tr("metric_rooms_cnt"), len(rooms))
+    with k2:
+        st.metric(tr("metric_probs_cnt"), len(problems))
+    with k3:
+        st.metric(tr("metric_recs_cnt"), len(recommendations))
 
     st.markdown(
         f"""
@@ -1261,11 +1431,18 @@ def show_analysis(result):
                 )
 
     st.subheader(tr("rooms_title"))
-    rooms = safe_list(result.get("rooms"))
     if rooms:
+        table_rows = []
+        for room in rooms:
+            table_rows.append({
+                tr("col_room"): safe_text(room.get("name")),
+                tr("col_zone"): safe_text(room.get("zone")),
+                tr("room_area"): safe_text(room.get("area")),
+                tr("col_desc"): safe_text(room.get("description")),
+            })
+        st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+
         for index, room in enumerate(rooms, 1):
-            if not isinstance(room, dict):
-                continue
             st.markdown(
                 f"""
                 <div class="section-card">
@@ -1289,7 +1466,6 @@ def show_analysis(result):
         st.info(tr("no_connections"))
 
     st.subheader(tr("problems_title"))
-    problems = safe_list(result.get("problems"))
     if problems:
         for index, problem in enumerate(problems, 1):
             if isinstance(problem, dict):
@@ -1310,7 +1486,6 @@ def show_analysis(result):
         st.success(tr("no_problems"))
 
     st.subheader(tr("recs_title"))
-    recommendations = safe_list(result.get("recommendations"))
     if recommendations:
         for index, recommendation in enumerate(recommendations, 1):
             st.markdown(
@@ -1344,15 +1519,27 @@ def show_analysis(result):
 
 
 # =====================================================
-# 7. ШАПКА, ЯЗЫК И НАВИГАЦИЯ (2 РЯДА: 4 + 3)
+# 7. ШАПКА, БУРГЕР-МЕНЮ (☰) И ЯЗЫК
 # =====================================================
 
 lang = get_lang()
 lang_options = ["ru", "kk"]
 
-hdr_left, hdr_right = st.columns([4, 1.3])
+if "current_page_key" not in st.session_state:
+    st.session_state.current_page_key = "home"
 
-with hdr_left:
+if "burger_open" not in st.session_state:
+    st.session_state.burger_open = False
+
+top_menu_col, top_title_col, top_lang_col = st.columns([1.1, 4.4, 1.4])
+
+with top_menu_col:
+    st.write("")
+    if st.button(tr("menu_toggle"), key="burger_btn", use_container_width=True):
+        st.session_state.burger_open = not st.session_state.burger_open
+        st.rerun()
+
+with top_title_col:
     st.markdown(
         f"""
         <div class="studio-header">
@@ -1364,7 +1551,7 @@ with hdr_left:
         unsafe_allow_html=True
     )
 
-with hdr_right:
+with top_lang_col:
     selected_lang = st.selectbox(
         tr("lang_label"),
         options=lang_options,
@@ -1374,36 +1561,37 @@ with hdr_right:
     )
     if selected_lang != lang:
         st.session_state.lang = selected_lang
+        st.session_state.pop("planner_df", None)
         st.rerun()
 
 nav_items = tr("nav")
 
-if "current_page_key" not in st.session_state:
-    st.session_state.current_page_key = "analysis"
-
-columns = st.columns(4)
-
-for index, (page_key, page_name, hint) in enumerate(nav_items):
-    if index == 4:
-        columns = st.columns(3)
-
-    column_index = index if index < 4 else index - 4
-
-    with columns[column_index]:
-        is_active = st.session_state.current_page_key == page_key
-        if st.button(
-            page_name,
-            key=f"nav_{index}",
-            type="primary" if is_active else "secondary",
-            use_container_width=True
-        ):
-            st.session_state.current_page_key = page_key
+if st.session_state.burger_open:
+    st.markdown('<div class="drawer-panel">', unsafe_allow_html=True)
+    d_head_l, d_head_r = st.columns([4, 1])
+    with d_head_l:
+        st.markdown(f"**{html.escape(tr('menu_title'))}**")
+    with d_head_r:
+        if st.button("✕", key="close_burger_btn", use_container_width=True):
+            st.session_state.burger_open = False
             st.rerun()
 
-        st.markdown(
-            f'<div class="small-muted" style="text-align:center; margin-top:4px; margin-bottom:10px;">{html.escape(hint)}</div>',
-            unsafe_allow_html=True
-        )
+    grid_cols = st.columns(4)
+    for idx, (p_key, p_name, p_hint) in enumerate(nav_items):
+        with grid_cols[idx % 4]:
+            is_curr = st.session_state.current_page_key == p_key
+            if st.button(
+                p_name,
+                key=f"drawer_nav_{p_key}",
+                type="primary" if is_curr else "secondary",
+                use_container_width=True
+            ):
+                navigate_to(p_key)
+            st.markdown(
+                f'<div class="small-muted" style="margin-bottom:8px;">{html.escape(p_hint)}</div>',
+                unsafe_allow_html=True
+            )
+    st.markdown("</div>", unsafe_allow_html=True)
 
 page = st.session_state.current_page_key
 st.divider()
@@ -1413,7 +1601,52 @@ st.divider()
 # 8. РАЗДЕЛЫ ПРИЛОЖЕНИЯ
 # =====================================================
 
-if page == "analysis":
+if page == "home":
+    st.markdown(
+        f"""
+        <div class="hero-box">
+            <div class="studio-kicker">{html.escape(tr("kicker"))}</div>
+            <h2 style="margin-top:4px; margin-bottom:8px;">{html.escape(tr("title"))} — {html.escape(tr("subtitle").split("—")[-1].strip() if "—" in tr("subtitle") else tr("subtitle"))}</h2>
+            <p style="margin-bottom:0; font-size:15px; line-height:1.55;">{html.escape(tr("hero_lead"))}</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.subheader(tr("home_cards_title"))
+    module_items = [item for item in nav_items if item[0] != "home"]
+    m_cols = st.columns(3)
+    for idx, (m_key, m_name, m_hint) in enumerate(module_items):
+        with m_cols[idx % 3]:
+            st.markdown(
+                f"""
+                <div class="section-card section-card-accent">
+                    <div class="card-title">{html.escape(m_name)}</div>
+                    <p class="small-muted" style="margin-bottom:10px;">{html.escape(m_hint)}</p>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+            if st.button(f"{tr('home_open_btn')}: {m_name}", key=f"home_open_{m_key}", use_container_width=True):
+                navigate_to(m_key)
+
+    st.divider()
+    st.subheader(tr("home_highlights_title"))
+    h_cols = st.columns(3)
+    for idx, (h_title, h_desc) in enumerate(tr("home_highlights")):
+        with h_cols[idx]:
+            st.markdown(
+                f"""
+                <div class="section-card">
+                    <div class="card-title">{html.escape(h_title)}</div>
+                    <p style="margin-bottom:0; font-size:13px; line-height:1.5;">{html.escape(h_desc)}</p>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+
+elif page == "analysis":
     st.header(tr("analysis_title"))
     st.write(tr("analysis_desc"))
 
@@ -1545,39 +1778,113 @@ elif page == "planner":
     st.header(tr("planner_title"))
     st.write(tr("planner_desc"))
 
-    building_type = st.selectbox(tr("building_type_label"), tr("planner_buildings"))
-    total_area = st.number_input(tr("total_area_label"), min_value=10.0, max_value=10000.0, value=120.0, step=5.0)
-    floors = st.selectbox(tr("floors_label"), [1, 2, 3, 4, 5, 6, 7, 8])
-    rooms_input = st.text_area(tr("rooms_needed_label"), placeholder=tr("rooms_needed_placeholder"), height=110)
-    special_requirements = st.text_area(tr("special_req_label"), placeholder=tr("special_req_placeholder"), height=90)
+    p_col1, p_col2, p_col3 = st.columns(3)
+    with p_col1:
+        building_type = st.selectbox(tr("building_type_label"), tr("planner_buildings"))
+    with p_col2:
+        total_area = st.number_input(tr("total_area_label"), min_value=10.0, max_value=10000.0, value=120.0, step=5.0)
+    with p_col3:
+        floors = st.selectbox(tr("floors_label"), [1, 2, 3, 4, 5, 6, 7, 8])
+
+    preset_map = tr("presets")
+    preset_keys = list(preset_map.keys())
+    selected_preset = st.selectbox(
+        tr("preset_label"),
+        options=preset_keys,
+        format_func=lambda k: preset_map[k],
+        key="planner_preset_sel"
+    )
+
+    if "planner_df" not in st.session_state or st.session_state.get("planner_preset_loaded") != selected_preset:
+        st.session_state.planner_df = pd.DataFrame(get_preset_rows(selected_preset, lang))
+        st.session_state.planner_preset_loaded = selected_preset
+
+    st.subheader(tr("explication_title"))
+
+    edited_df = st.data_editor(
+        st.session_state.planner_df,
+        num_rows="dynamic",
+        use_container_width=True,
+        column_config={
+            "room": st.column_config.TextColumn(tr("col_room")),
+            "zone": st.column_config.SelectboxColumn(tr("col_zone"), options=tr("zones_list")),
+            "area": st.column_config.NumberColumn(tr("col_area"), min_value=0.0, step=1.0, format="%.1f"),
+            "floor": st.column_config.NumberColumn(tr("col_floor"), min_value=1, max_value=20, step=1),
+        },
+        key="planner_editor"
+    )
+    st.session_state.planner_df = edited_df
+
+    clean_df = edited_df.copy()
+    clean_df["area"] = pd.to_numeric(clean_df["area"], errors="coerce").fillna(0.0)
+    sum_rooms = float(clean_df["area"].sum())
+    balance = float(total_area) - sum_rooms
+    allowance_est = sum_rooms * 0.12
+
+    m1, m2, m3 = st.columns(3)
+    with m1:
+        st.metric(tr("sum_rooms_metric"), f"{sum_rooms:.1f} м²")
+    with m2:
+        st.metric(tr("balance_metric"), f"{balance:+.1f} м²")
+    with m3:
+        st.metric(tr("allowance_metric"), f"{allowance_est:.1f} м²")
+
+    if balance < 0:
+        st.warning(tr("over_area_warn"))
+
+    if sum_rooms > 0:
+        display_df = clean_df.copy()
+        display_df[tr("col_share")] = (display_df["area"] / sum_rooms * 100).round(1)
+        st.dataframe(
+            display_df[["room", "zone", "area", "floor", tr("col_share")]].rename(columns={
+                "room": tr("col_room"),
+                "zone": tr("col_zone"),
+                "area": tr("col_area"),
+                "floor": tr("col_floor"),
+            }),
+            use_container_width=True,
+            hide_index=True
+        )
+
+        g1, g2 = st.columns(2)
+        with g1:
+            st.caption(tr("chart_rooms_title"))
+            room_chart_df = clean_df.groupby("room", as_index=False)["area"].sum().set_index("room")
+            st.bar_chart(room_chart_df, height=260)
+        with g2:
+            st.caption(tr("chart_zones_title"))
+            zone_chart_df = clean_df.groupby("zone", as_index=False)["area"].sum().set_index("zone")
+            st.bar_chart(zone_chart_df, height=260)
+
+    special_requirements = st.text_area(
+        tr("special_req_label"),
+        placeholder=tr("special_req_placeholder"),
+        height=85
+    )
 
     if st.button(tr("create_plan_btn"), type="primary", use_container_width=True):
-        if not rooms_input.strip():
-            st.warning(tr("need_rooms_warn"))
-        else:
-            prompt = f"""
-Ты архитектор-проектировщик. Составь предварительное планировочное предложение.
+        table_summary = clean_df.to_dict(orient="records")
+        prompt = f"""
+Ты архитектор-проектировщик. Проанализируй таблицу помещений и баланс площадей.
 
 Тип объекта: {building_type}
-Общая площадь: {total_area} м²
-Количество этажей: {floors}
-Необходимые помещения: {rooms_input}
-Дополнительные пожелания: {special_requirements}
+Целевая общая площадь: {total_area} м²
+Сумма площадей помещений по таблице: {sum_rooms:.1f} м²
+Остаток / перерасход: {balance:+.1f} м²
+Ориентировочный припуск на стены/узлы (12%): {allowance_est:.1f} м²
+Этажей: {floors}
+Помещения: {json.dumps(table_summary, ensure_ascii=False)}
+Дополнительные пожелания: {special_requirements or "Не указаны"}
 
-Предложи:
-1. Состав помещений.
-2. Примерную площадь каждого помещения.
-3. Функциональные зоны.
-4. Связи между помещениями.
-5. Распределение по этажам.
-6. Подробные рекомендации по планировке с обоснованием.
-
-Сумма предложенных площадей не должна превышать заданную общую площадь, учитывай стены и коммуникации. Укажи, что площади предварительные.
+Дай краткий и прикладной разбор по пунктам:
+1. Баланс площадей и достаточность места под стены/коммуникации.
+2. Логика зонирования и связей между помещениями.
+3. Конкретные рекомендации по корректировке площадей или состава.
 """
-            with st.spinner(tr("planner_spinner")):
-                answer = generate_answer(prompt, max_tokens=6000, thinking_level="MEDIUM")
-                if answer:
-                    st.session_state.planner_result = answer
+        with st.spinner(tr("planner_spinner")):
+            answer = generate_answer(prompt, max_tokens=4500, thinking_level="MEDIUM")
+            if answer:
+                st.session_state.planner_result = answer
 
     if st.session_state.get("planner_result"):
         st.markdown(f"## {html.escape(tr('planner_result_title'))}")
@@ -1716,6 +2023,7 @@ elif page == "budget":
             reserve = base_cost * reserve_percent / 100
             total_cost = base_cost + reserve
             difference = budget - total_cost
+            affordable_area = budget / (construction_rate * (1 + reserve_percent / 100))
 
             st.session_state.budget_data = {
                 "budget": budget,
@@ -1723,6 +2031,7 @@ elif page == "budget":
                 "reserve": reserve,
                 "total_cost": total_cost,
                 "difference": difference,
+                "affordable_area": affordable_area,
                 "area": area,
                 "rate": construction_rate,
                 "reserve_percent": reserve_percent,
@@ -1738,13 +2047,15 @@ elif page == "budget":
         st.divider()
         st.subheader(tr("budget_res_title"))
 
-        col1, col2 = st.columns(2)
+        col1, col2, col3, col4 = st.columns(4)
         with col1:
             st.metric(tr("metric_budget"), f"{data['budget']:,.0f} ₸")
         with col2:
             st.metric(tr("metric_total"), f"{data['total_cost']:,.0f} ₸")
-
-        st.metric(tr("metric_diff"), f"{data['difference']:,.0f} ₸")
+        with col3:
+            st.metric(tr("metric_diff"), f"{data['difference']:+,.0f} ₸")
+        with col4:
+            st.metric(tr("metric_affordable_area"), f"{data['affordable_area']:.1f} м²")
 
         if data["difference"] >= 0:
             st.success(tr("budget_ok"))
@@ -1752,12 +2063,32 @@ elif page == "budget":
             st.error(f"{tr('budget_short')} {abs(data['difference']):,.0f} ₸.")
 
         st.subheader(tr("breakdown_title"))
+        rows = []
         for name, share in tr("breakdown_items"):
             amount = data["base_cost"] * share
-            st.write(f"**{name}:** {amount:,.0f} ₸")
-            st.progress(share)
+            rows.append({
+                tr("col_item"): name,
+                tr("col_share_pct"): round(share * 100, 1),
+                tr("col_amount_kzt"): round(amount, 0),
+            })
 
-        st.write(f"**{tr('reserve_line')}:** {data['reserve']:,.0f} ₸")
+        budget_df = pd.DataFrame(rows)
+        st.dataframe(
+            budget_df,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                tr("col_share_pct"): st.column_config.NumberColumn(format="%.1f%%"),
+                tr("col_amount_kzt"): st.column_config.NumberColumn(format="%,.0f ₸"),
+            }
+        )
+
+        st.write(f"**{tr('reserve_line')} ({data['reserve_percent']}%):** {data['reserve']:,.0f} ₸")
+
+        st.caption(tr("chart_budget_title"))
+        chart_df = budget_df.set_index(tr("col_item"))[[tr("col_amount_kzt")]]
+        st.bar_chart(chart_df, height=280)
+
         st.divider()
 
         if st.button(tr("ai_budget_btn"), use_container_width=True):

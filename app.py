@@ -3,6 +3,7 @@ import io
 import os
 import json
 import re
+import html
 
 import fitz
 import cv2
@@ -16,8 +17,23 @@ from google.genai import types
 from norm_checker import NormChecker, Room, ApartmentLayout
 
 
+# =====================================================
+# 1. НАСТРОЙКИ
+# =====================================================
+
+st.set_page_config(
+    page_title="PLANWISE AI",
+    page_icon="🏠",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
 MODEL = "gemini-3.6-flash"
 
+
+# =====================================================
+# 2. PROMPT ДЛЯ GEMINI
+# =====================================================
 
 PROMPT = """
 Ты опытный архитектор-консультант.
@@ -133,7 +149,12 @@ PROMPT = """
 """
 
 
+# =====================================================
+# 3. ПОЛУЧЕНИЕ API-КЛЮЧА
+# =====================================================
+
 def get_key():
+
     key = os.environ.get("GEMINI_API_KEY")
 
     if key:
@@ -141,14 +162,21 @@ def get_key():
 
     try:
         return st.secrets["GEMINI_API_KEY"]
+
     except Exception:
         return None
 
 
+# =====================================================
+# 4. ЗАГРУЗКА И ОБРАБОТКА ИЗОБРАЖЕНИЯ
+# =====================================================
+
 def load_image(file):
+
     data = file.read()
 
     if file.type == "application/pdf":
+
         doc = fitz.open(
             stream=data,
             filetype="pdf"
@@ -171,6 +199,7 @@ def load_image(file):
 
 
 def enhance(img):
+
     gray = cv2.cvtColor(
         np.array(img),
         cv2.COLOR_RGB2GRAY
@@ -186,11 +215,17 @@ def enhance(img):
     ).convert("RGB")
 
 
+# =====================================================
+# 5. ОБРАБОТКА ПЛОЩАДЕЙ
+# =====================================================
+
 def parse_area(value):
+
     if value is None:
         return None
 
     try:
+
         if isinstance(value, (int, float)):
             return float(value)
 
@@ -209,6 +244,10 @@ def parse_area(value):
 
     return None
 
+
+# =====================================================
+# 6. ОПРЕДЕЛЕНИЕ ТИПА ЗДАНИЯ
+# =====================================================
 
 def normalize_building_type(value):
 
@@ -250,11 +289,11 @@ def get_apartment_data(result, requirements):
         requirements or ""
     ).lower()
 
-    # Приоритет у прямого указания пользователя.
     if re.search(
         r"квартир\w*|многоквартирн\w*|апартамент\w*",
         user_text
     ):
+
         building_type = "apartment"
 
     elif re.search(
@@ -263,15 +302,15 @@ def get_apartment_data(result, requirements):
         r"коттедж\w*",
         user_text
     ):
+
         building_type = "individual_house"
 
     else:
+
         building_type = normalize_building_type(
             apartment.get("building_type")
         )
 
-    # Если пользователь не указал тип,
-    # дополнительно проверяем описание Gemini.
     if building_type == "unknown":
 
         summary = str(
@@ -282,6 +321,7 @@ def get_apartment_data(result, requirements):
             r"квартир\w*|многоквартирн\w*",
             summary
         ):
+
             building_type = "apartment"
 
         elif re.search(
@@ -290,11 +330,13 @@ def get_apartment_data(result, requirements):
             r"коттедж\w*",
             summary
         ):
+
             building_type = "individual_house"
 
     rooms_count = apartment.get("rooms_count")
 
     if rooms_count is None:
+
         match = re.search(
             r"([1-4])\s*(?:-|\s)?комнат",
             user_text
@@ -307,12 +349,14 @@ def get_apartment_data(result, requirements):
 
     try:
         rooms_count = int(rooms_count)
+
     except (ValueError, TypeError):
         rooms_count = 0
 
     apartment_class = apartment.get("class")
 
     if apartment_class:
+
         apartment_class = str(
             apartment_class
         ).upper().strip()
@@ -337,6 +381,10 @@ def get_apartment_data(result, requirements):
     )
 
 
+# =====================================================
+# 7. НОРМАТИВНАЯ ПРОВЕРКА
+# =====================================================
+
 def run_norm_check(result, requirements):
 
     (
@@ -348,7 +396,6 @@ def run_norm_check(result, requirements):
         requirements
     )
 
-    # Индивидуальный жилой дом.
     if building_type == "individual_house":
 
         return {
@@ -361,7 +408,6 @@ def run_norm_check(result, requirements):
             "findings": []
         }
 
-    # Неизвестный тип здания.
     if building_type == "unknown":
 
         return {
@@ -389,22 +435,25 @@ def run_norm_check(result, requirements):
             item.get("window_area_m2")
         )
 
-        window_count = parse_area(
-            item.get("window_count")
-        )
+        raw_count = item.get("window_count")
+
+        window_count = parse_area(raw_count)
 
         raw_detected = item.get(
             "windows_detected"
         )
 
         if isinstance(raw_detected, bool):
+
             windows_detected = raw_detected
 
         elif window_count is not None:
+
             windows_detected = window_count > 0
 
         else:
-            windows_detected = False
+
+            windows_detected = None
 
         room = Room(
             name=str(
@@ -434,6 +483,10 @@ def run_norm_check(result, requirements):
 
     return checker.check(layout)
 
+
+# =====================================================
+# 8. СОЗДАНИЕ ОТЧЁТА
+# =====================================================
 
 def to_md(result, norm_result=None):
 
@@ -468,6 +521,7 @@ def to_md(result, norm_result=None):
             md += f"- {source} → {target}\n"
 
         else:
+
             md += f"- {connection}\n"
 
     md += "\n## Проблемы\n"
@@ -485,6 +539,7 @@ def to_md(result, norm_result=None):
     for recommendation in result.get(
         "recommendations", []
     ):
+
         md += f"- {recommendation}\n"
 
     if norm_result:
@@ -537,18 +592,217 @@ def to_md(result, norm_result=None):
     return md
 
 
-st.set_page_config(
-    page_title="PLANWISE AI",
-    page_icon="🏠"
-)
+# =====================================================
+# 9. ИСТОРИЯ ЗАПРОСОВ
+# =====================================================
+
+if "recent_requests" not in st.session_state:
+
+    st.session_state.recent_requests = []
 
 
-st.title("🏠 PLANWISE AI")
+if "requirements_input" not in st.session_state:
 
-st.caption(
-    "Анализ архитектурных планов с помощью ИИ"
-)
+    st.session_state.requirements_input = ""
 
+
+def set_requirement(value):
+
+    st.session_state.requirements_input = value
+
+
+def remember_request(value):
+
+    value = value.strip()
+
+    if not value:
+        return
+
+    history = st.session_state.recent_requests
+
+    if value in history:
+        history.remove(value)
+
+    history.insert(0, value)
+
+    st.session_state.recent_requests = history[:5]
+
+
+# =====================================================
+# 10. ДИЗАЙН
+# =====================================================
+
+st.markdown("""
+<style>
+
+.stApp {
+    background:
+        radial-gradient(
+            circle at 10% 0%,
+            #342126 0%,
+            transparent 35%
+        ),
+        linear-gradient(
+            145deg,
+            #151515,
+            #1c191a
+        );
+}
+
+.block-container {
+    max-width: 1050px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
+h1, h2, h3 {
+    color: #f5f1f1 !important;
+}
+
+p, label, .stMarkdown {
+    color: #dedada;
+}
+
+.hero {
+    padding: 30px;
+    border-radius: 24px;
+    background: linear-gradient(
+        135deg,
+        #382328,
+        #211c1e
+    );
+    border: 1px solid #67404a;
+    margin-bottom: 25px;
+}
+
+.hero-title {
+    font-size: 42px;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: 1px;
+}
+
+.hero-subtitle {
+    color: #c9b9bd;
+    font-size: 17px;
+    margin-top: 8px;
+}
+
+.section-card {
+    background: #252122;
+    border: 1px solid #40383a;
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 15px;
+}
+
+div[data-testid="stFileUploader"] {
+    background: #252122;
+    border: 1px dashed #9b5965;
+    border-radius: 16px;
+    padding: 12px;
+}
+
+div[data-testid="stTextArea"] textarea {
+    background: #252122;
+    border: 1px solid #514448;
+    border-radius: 14px;
+    color: white;
+}
+
+div[data-testid="stSelectbox"] > div > div {
+    background: #252122;
+    border-radius: 12px;
+}
+
+.stButton > button {
+    border-radius: 12px;
+    border: 1px solid #65434b;
+    background: #302629;
+    color: #f5eeee;
+    min-height: 42px;
+    transition: 0.2s;
+}
+
+.stButton > button:hover {
+    border-color: #d66a79;
+    background: #493037;
+    color: white;
+}
+
+.stButton > button[kind="primary"] {
+    background: linear-gradient(
+        135deg,
+        #c34e5c,
+        #963844
+    );
+    border: none;
+    color: white;
+    font-weight: 700;
+    min-height: 55px;
+    font-size: 17px;
+}
+
+.stButton > button[kind="primary"]:hover {
+    background: linear-gradient(
+        135deg,
+        #d15b6a,
+        #a9404d
+    );
+}
+
+div[data-testid="stMetric"] {
+    background: #292324;
+    border: 1px solid #493b3f;
+    border-radius: 16px;
+    padding: 17px;
+}
+
+div[data-testid="stExpander"] {
+    border: 1px solid #493b3f;
+    border-radius: 14px;
+    background: #211e1f;
+}
+
+div[data-testid="stDownloadButton"] button {
+    border-radius: 12px;
+    background: #343034;
+    border: 1px solid #8b5963;
+    color: white;
+}
+
+hr {
+    border-color: #493b3f;
+}
+
+.small-caption {
+    color: #a99da0;
+    font-size: 13px;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# =====================================================
+# 11. ШАПКА САЙТА
+# =====================================================
+
+st.markdown("""
+<div class="hero">
+    <div class="hero-title">🏠 PLANWISE AI</div>
+    <div class="hero-subtitle">
+        Интеллектуальный анализ архитектурных планов
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+
+# =====================================================
+# 12. ЯЗЫК ОТЧЁТА
+# =====================================================
+
+st.subheader("Настройки анализа")
 
 lang = st.selectbox(
     "Язык отчёта",
@@ -556,62 +810,209 @@ lang = st.selectbox(
 )
 
 
+# =====================================================
+# 13. ПОСЛЕДНИЕ ЗАПРОСЫ
+# =====================================================
+
+st.subheader("🕘 Последние запросы")
+
+recent = st.session_state.recent_requests
+
+if recent:
+
+    st.caption(
+        "Нажми на запрос, чтобы использовать его повторно."
+    )
+
+    for i in range(0, len(recent), 2):
+
+        cols = st.columns(2)
+
+        for j, col in enumerate(cols):
+
+            index = i + j
+
+            if index < len(recent):
+
+                query = recent[index]
+
+                with col:
+
+                    label = query
+
+                    if len(label) > 55:
+                        label = label[:52] + "..."
+
+                    st.button(
+                        f"↻ {label}",
+                        key=f"recent_{index}",
+                        on_click=set_requirement,
+                        args=(query,),
+                        use_container_width=True
+                    )
+
+else:
+
+    st.markdown("""
+    <div class="section-card">
+        <span class="small-caption">
+            Здесь появятся твои последние 5 запросов.
+        </span>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# =====================================================
+# 14. БЫСТРЫЕ ШАБЛОНЫ
+# =====================================================
+
+st.subheader("⚡ Быстрые шаблоны")
+
+templates = [
+    (
+        "🏢 2 комнаты",
+        "Квартира, 2 комнаты, отдельная кухня, гостиная и спальня"
+    ),
+    (
+        "🏢 3 комнаты",
+        "Квартира, 3 комнаты, отдельная кухня, гостиная и две спальни"
+    ),
+    (
+        "🏡 Частный дом",
+        "Частный дом, гостиная, кухня, спальни и санузел"
+    )
+]
+
+template_cols = st.columns(3)
+
+for i, col in enumerate(template_cols):
+
+    with col:
+
+        st.button(
+            templates[i][0],
+            key=f"template_{i}",
+            on_click=set_requirement,
+            args=(templates[i][1],),
+            use_container_width=True
+        )
+
+
+# =====================================================
+# 15. ЗАГРУЗКА ПЛАНА
+# =====================================================
+
+st.divider()
+
+st.subheader("📐 Загрузка архитектурного плана")
+
 file = st.file_uploader(
-    "Загрузите план",
-    type=["jpg", "jpeg", "png", "pdf"]
+    "Выбери изображение или PDF-файл",
+    type=["jpg", "jpeg", "png", "pdf"],
+    help="Поддерживаются JPG, PNG и PDF."
+)
+
+st.caption(
+    "Поддерживаемые форматы: JPG, PNG, PDF."
 )
 
 
+# =====================================================
+# 16. ТРЕБОВАНИЯ
+# =====================================================
+
+st.subheader("📝 Требования к планировке")
+
 req = st.text_area(
-    "Требования",
+    "Опиши тип здания и необходимые помещения",
     placeholder=(
         "Например: квартира, 3 комнаты, "
         "отдельная кухня, гостиная и спальня"
+    ),
+    height=120,
+    key="requirements_input"
+)
+
+
+# =====================================================
+# 17. ДОПОЛНИТЕЛЬНЫЕ НАСТРОЙКИ
+# =====================================================
+
+with st.expander("⚙️ Дополнительные настройки"):
+
+    use_cv = st.checkbox(
+        "Улучшить контраст изображения (OpenCV)",
+        value=True
     )
+
+    st.caption(
+        "OpenCV повышает контраст изображения "
+        "перед передачей плана на анализ."
+    )
+
+
+# =====================================================
+# 18. КНОПКА АНАЛИЗА
+# =====================================================
+
+st.markdown("---")
+
+analyze = st.button(
+    "✦  Анализировать план",
+    type="primary",
+    use_container_width=True
 )
 
 
-use_cv = st.checkbox(
-    "Улучшить контраст (OpenCV)",
-    value=True
-)
+# =====================================================
+# 19. ЗАПУСК АНАЛИЗА
+# =====================================================
 
-
-if st.button(
-    "Анализировать",
-    type="primary"
-):
+if analyze:
 
     key = get_key()
 
     if not key:
+
         st.error(
-            "Не найден GEMINI_API_KEY"
+            "Не найден GEMINI_API_KEY."
         )
+
         st.stop()
 
     if not file:
+
         st.warning(
-            "Сначала загрузите план"
+            "Сначала загрузи архитектурный план."
         )
+
         st.stop()
 
     try:
+
         img = load_image(file)
 
     except Exception as error:
+
         st.error(
             f"Ошибка загрузки файла: {error}"
         )
+
         st.stop()
 
-    st.image(
-        img,
-        caption="Загруженный план"
-    )
+    with st.expander(
+        "Предпросмотр загруженного плана",
+        expanded=True
+    ):
+
+        st.image(
+            img,
+            caption="Загруженный архитектурный план",
+            use_container_width=True
+        )
 
     with st.spinner(
-        "ИИ анализирует план..."
+        "✦ PLANWISE AI анализирует план..."
     ):
 
         try:
@@ -648,73 +1049,228 @@ if st.button(
                 response.text
             )
 
+            remember_request(req)
+
         except Exception as error:
 
             st.error(
                 f"Ошибка анализа: {error}"
             )
+
             st.stop()
 
-    st.subheader("Вывод")
 
-    st.write(
-        result.get("summary", "")
+    # =================================================
+    # 20. РЕЗУЛЬТАТЫ АНАЛИЗА
+    # =================================================
+
+    st.divider()
+
+    st.markdown("## 📊 Результаты анализа")
+
+    st.markdown("### Общий вывод")
+
+    st.info(
+        result.get("summary", "Вывод отсутствует.")
     )
 
-    st.subheader("Помещения")
+
+    # =================================================
+    # 21. ОБЩАЯ ИНФОРМАЦИЯ
+    # =================================================
+
+    rooms = result.get("rooms", [])
+
+    metric_cols = st.columns(2)
+
+    with metric_cols[0]:
+
+        st.metric(
+            "Обнаружено помещений",
+            len(rooms)
+        )
+
+    with metric_cols[1]:
+
+        known_areas = [
+            parse_area(room.get("area_m2"))
+            for room in rooms
+        ]
+
+        total_area = sum(
+            area
+            for area in known_areas
+            if area is not None
+        )
+
+        st.metric(
+            "Суммарная известная площадь",
+            f"{total_area:.1f} м²"
+        )
+
+
+    # =================================================
+    # 22. ПОМЕЩЕНИЯ
+    # =================================================
+
+    st.subheader("🏠 Помещения")
 
     rooms_display = []
 
-    for room in result.get("rooms", []):
+    for room in rooms:
 
         rooms_display.append({
+
             "Название": room.get("name"),
+
             "Тип": room.get("room_type"),
+
             "Площадь, м²": room.get("area_m2"),
+
             "Зона": room.get("zone"),
+
             "Количество окон": room.get("window_count"),
+
             "Площадь окон, м²": room.get("window_area_m2"),
+
             "Окна обнаружены": room.get("windows_detected")
+
         })
 
-    st.table(rooms_display)
+    if rooms_display:
 
-    st.subheader("Связи")
-
-    for connection in result.get(
-        "connections", []
-    ):
-
-        if isinstance(connection, dict):
-
-            source = connection.get("from", "")
-            target = connection.get("to", "")
-
-            st.write(
-                f"• {source} → {target}"
-            )
-
-        else:
-            st.write("•", connection)
-
-    st.subheader("Возможные проблемы")
-
-    for problem in result.get("problems", []):
-
-        st.warning(
-            f"**{problem.get('severity')}**: "
-            f"{problem.get('issue')}\n\n"
-            f"Совет: {problem.get('advice')}"
+        st.dataframe(
+            rooms_display,
+            use_container_width=True,
+            hide_index=True
         )
 
-    st.subheader("Рекомендации")
+    else:
 
-    for recommendation in result.get(
-        "recommendations", []
+        st.info(
+            "Помещения не обнаружены."
+        )
+
+
+    # =================================================
+    # 23. СВЯЗИ МЕЖДУ ПОМЕЩЕНИЯМИ
+    # =================================================
+
+    connections = result.get(
+        "connections", []
+    )
+
+    with st.expander(
+        f"🔗 Связи между помещениями ({len(connections)})"
     ):
-        st.success(recommendation)
+
+        if connections:
+
+            for connection in connections:
+
+                if isinstance(connection, dict):
+
+                    source = connection.get("from", "")
+                    target = connection.get("to", "")
+
+                    st.write(
+                        f"• {source} → {target}"
+                    )
+
+                else:
+
+                    st.write(
+                        "•",
+                        connection
+                    )
+
+        else:
+
+            st.info(
+                "Связи не указаны."
+            )
+
+
+    # =================================================
+    # 24. ПРОБЛЕМЫ
+    # =================================================
+
+    st.subheader("⚠️ Возможные проблемы")
+
+    problems = result.get(
+        "problems", []
+    )
+
+    if problems:
+
+        for problem in problems:
+
+            severity = problem.get(
+                "severity",
+                "Не указана"
+            )
+
+            with st.container(border=True):
+
+                st.markdown(
+                    f"**Уровень: {severity}**"
+                )
+
+                st.write(
+                    problem.get("issue", "")
+                )
+
+                st.info(
+                    "Рекомендация: "
+                    + str(
+                        problem.get("advice", "")
+                    )
+                )
+
+    else:
+
+        st.success(
+            "ИИ не указал проблем в планировке."
+        )
+
+
+    # =================================================
+    # 25. РЕКОМЕНДАЦИИ
+    # =================================================
+
+    st.subheader("💡 Рекомендации")
+
+    recommendations = result.get(
+        "recommendations", []
+    )
+
+    if recommendations:
+
+        for i, recommendation in enumerate(
+            recommendations,
+            1
+        ):
+
+            with st.container(border=True):
+
+                st.markdown(
+                    f"**{i}.** {recommendation}"
+                )
+
+    else:
+
+        st.info(
+            "Рекомендации отсутствуют."
+        )
+
+
+    # =================================================
+    # 26. НОРМАТИВНАЯ ПРОВЕРКА
+    # =================================================
 
     st.divider()
+
+    st.subheader("📋 Нормативная проверка")
 
     norm_result = None
 
@@ -730,13 +1286,11 @@ if st.button(
             "unknown"
         )
 
-        st.subheader("Нормативная проверка")
-
         if building_type == "individual_house":
 
             st.info(
-                "Для индивидуальных жилых домов у нас "
-                "ещё не загружены нормативы."
+                "Для индивидуальных жилых домов "
+                "нормативы пока не загружены."
             )
 
         elif building_type == "unknown":
@@ -750,13 +1304,19 @@ if st.button(
 
             st.info(
                 norm_result.get(
-                    "verification_notice", ""
+                    "verification_notice",
+                    ""
                 )
             )
 
-            st.write(
-                "Общий статус:",
-                norm_result.get("overall_status")
+            st.markdown(
+                f"""
+                <div class="section-card">
+                    <b>Общий статус проверки:</b>
+                    {html.escape(str(norm_result.get("overall_status", "не указан")))}
+                </div>
+                """,
+                unsafe_allow_html=True
             )
 
             for finding in norm_result.get(
@@ -795,14 +1355,47 @@ if st.button(
             f"Ошибка нормативной проверки: {error}"
         )
 
+
+    # =================================================
+    # 27. СКАЧИВАНИЕ ОТЧЁТА
+    # =================================================
+
+    st.divider()
+
+    st.subheader("📥 Скачать результаты")
+
     st.download_button(
-        "Скачать отчёт",
+        "⬇️ Скачать отчёт",
         to_md(result, norm_result),
         file_name="planwise_report.md",
-        mime="text/markdown"
+        mime="text/markdown",
+        use_container_width=True
     )
 
     st.caption(
-        "Результаты являются предварительными "
-        "и требуют проверки специалистом."
+        "Результаты анализа предварительные. "
+        "Нормативные выводы требуют проверки специалистом."
     )
+
+
+# =====================================================
+# 28. ПОДВАЛ
+# =====================================================
+
+st.markdown("---")
+
+st.markdown(
+    """
+    <div style="
+        text-align:center;
+        color:#a99da0;
+        padding:12px;
+        font-size:13px;
+    ">
+        PLANWISE AI · ARCHMIND
+        <br>
+        Интеллектуальный анализ архитектурных планов
+    </div>
+    """,
+    unsafe_allow_html=True
+)

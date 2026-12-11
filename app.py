@@ -1201,14 +1201,15 @@ if page == "Главная":
                 recommendations, 1
             ):
 
-                st.markdown(
-                    f"""
-                    <div class="section-card">
-                        <b>{i}.</b> {recommendation}
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
+           st.markdown("""
+<div class="section-card">
+    <h2>PLANWISE AI</h2>
+    <div style="color:#dedada; font-size:17px;">
+        Интеллектуальная веб-платформа для предварительного
+        анализа архитектурных планов.
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
         else:
 

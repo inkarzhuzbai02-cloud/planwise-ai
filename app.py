@@ -28,7 +28,7 @@ MODEL = "gemini-3.6-flash"
 
 
 # =====================================================
-# 2. СВЕТЛАЯ ТЕМА — «ЧЕРТЁЖНЫЙ СТОЛ / STUDIO PAPER»
+# 2. СВЕТЛАЯ ТЕМА И КОНТРАСТ ЭЛЕМЕНТОВ
 # =====================================================
 
 st.markdown("""
@@ -57,39 +57,165 @@ p, label, span {
     color: #334155;
 }
 
-.studio-header {
-    border-bottom: 1px solid #E2E8F0;
-    padding-bottom: 14px;
-    margin-bottom: 18px;
+/* Подписи над полями и плейсхолдеры */
+.stTextArea label,
+.stTextInput label,
+.stNumberInput label,
+.stSelectbox label,
+.stMultiSelect label {
+    color: #0F172A !important;
+    font-weight: 600 !important;
 }
 
-.studio-kicker {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #0F766E;
-    background-color: #F0FDFA;
-    border: 1px solid #CCFBF1;
-    padding: 3px 9px;
-    border-radius: 6px;
-    margin-bottom: 8px;
+.stTextArea textarea,
+.stTextInput input,
+.stNumberInput input {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 8px !important;
 }
 
-.main-title {
-    font-size: 34px;
-    font-weight: 800;
+.stTextArea textarea::placeholder,
+.stTextInput input::placeholder,
+.stNumberInput input::placeholder {
+    color: #64748B !important;
+    -webkit-text-fill-color: #64748B !important;
+    opacity: 1 !important;
+}
+
+/* Выпадающие списки (selectbox) */
+div[data-baseweb="select"] > div,
+div[data-baseweb="select"] input,
+div[data-baseweb="select"] span,
+div[data-baseweb="select"] div {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+}
+
+div[data-baseweb="select"] > div {
+    border: 1px solid #CBD5E1 !important;
+    border-radius: 8px !important;
+}
+
+ul[data-baseweb="menu"],
+li[data-baseweb="option"] {
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+}
+
+li[data-baseweb="option"]:hover {
+    background-color: #F0FDFA !important;
+    color: #0F766E !important;
+}
+
+/* Обычные и primary-кнопки */
+div.stButton > button {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
     color: #0F172A;
-    line-height: 1.15;
-    margin: 0;
+    -webkit-text-fill-color: #0F172A;
+    font-weight: 600;
+    font-size: 13px;
+    transition: all 0.15s ease;
 }
 
-.subtitle {
-    color: #64748B;
-    font-size: 15px;
-    margin-top: 6px;
-    margin-bottom: 0;
+div.stButton > button:hover {
+    background-color: #F1F5F9;
+    border-color: #0F766E;
+    color: #0F766E;
+    -webkit-text-fill-color: #0F766E;
+}
+
+div.stButton > button[kind="primary"],
+div.stButton > button[kind="primary"] * {
+    background-color: #0F766E !important;
+    border-color: #0F766E !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    font-weight: 600 !important;
+}
+
+div.stButton > button[kind="primary"]:hover,
+div.stButton > button[kind="primary"]:hover * {
+    background-color: #115E59 !important;
+    border-color: #115E59 !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Верхняя навигационная панель */
+div[data-testid="stHorizontalBlock"].top-nav-bar {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 8px 14px;
+    margin-bottom: 18px;
+    align-items: center;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button {
+    width: auto !important;
+    min-width: max-content;
+    min-height: 36px;
+    padding: 4px 10px !important;
+    border: none !important;
+    border-bottom: 2px solid transparent !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+    color: #475569 !important;
+    -webkit-text-fill-color: #475569 !important;
+    font-weight: 500 !important;
+    font-size: 13px !important;
+    white-space: nowrap !important;
+    box-shadow: none !important;
+}
+
+div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button:hover {
+    background-color: #F8FAFC !important;
+    color: #0F172A !important;
+    -webkit-text-fill-color: #0F172A !important;
+    border-bottom-color: #CBD5E1 !important;
+}
+
+div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button[kind="primary"],
+div[data-testid="stHorizontalBlock"].top-nav-bar div.stButton > button[kind="primary"] * {
+    background-color: transparent !important;
+    border-color: transparent !important;
+    border-bottom: 2px solid #0F766E !important;
+    color: #0F766E !important;
+    -webkit-text-fill-color: #0F766E !important;
+    font-weight: 700 !important;
+}
+
+.brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 14px;
+    color: #0F172A;
+    white-space: nowrap;
+}
+
+.brand-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background-color: #0F766E;
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
 }
 
 .section-card {
@@ -113,41 +239,9 @@ p, label, span {
 }
 
 .small-muted {
-    color: #64748B;
+    color: #475569 !important;
     font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 4px;
-}
-
-div.stButton > button {
-    width: 100%;
-    min-height: 44px;
-    border-radius: 8px;
-    border: 1px solid #CBD5E1;
-    background-color: #FFFFFF;
-    color: #1E293B;
-    font-weight: 600;
-    font-size: 13px;
-    transition: all 0.15s ease;
-}
-
-div.stButton > button:hover {
-    background-color: #F1F5F9;
-    border-color: #0F766E;
-    color: #0F766E;
-}
-
-div.stButton > button[kind="primary"] {
-    background-color: #0F766E;
-    border-color: #0F766E;
-    color: #FFFFFF;
-}
-
-div.stButton > button[kind="primary"]:hover {
-    background-color: #115E59;
-    border-color: #115E59;
-    color: #FFFFFF;
+    letter-spacing: 0.02em;
 }
 
 div[data-testid="stMetric"] {
@@ -158,7 +252,7 @@ div[data-testid="stMetric"] {
 }
 
 div[data-testid="stMetric"] [data-testid="stMetricLabel"] {
-    color: #64748B;
+    color: #475569;
 }
 
 div[data-testid="stMetric"] [data-testid="stMetricValue"] {
@@ -170,21 +264,6 @@ div[data-testid="stFileUploader"] {
     border: 1px dashed #94A3B8;
     border-radius: 10px;
     padding: 12px;
-}
-
-.stTextArea textarea,
-.stTextInput input,
-.stNumberInput input {
-    background-color: #FFFFFF !important;
-    color: #0F172A !important;
-    border-color: #CBD5E1 !important;
-    border-radius: 8px !important;
-}
-
-div[data-baseweb="select"] > div {
-    background-color: #FFFFFF;
-    border-color: #CBD5E1;
-    border-radius: 8px;
 }
 
 [data-testid="stExpander"] {
@@ -705,55 +784,57 @@ def show_analysis(result):
 
 
 # =====================================================
-# 9. ШАПКА И СЕТКА НАВИГАЦИИ
+# 9. ВЕРХНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ
 # =====================================================
 
-st.markdown(
-    """
-    <div class="studio-header">
-        <div class="studio-kicker">Architectural Studio · Light Edition</div>
-        <div class="main-title">PLANWISE AI</div>
-        <p class="subtitle">AI-помощник для архитектурного проектирования</p>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
-
 pages = [
-    ("Анализ плана", "Планировки и чертежи"),
-    ("ИИ-архитектор", "Консультации и разбор"),
-    ("Планировщик", "Зонирование и состав"),
-    ("Генератор идей", "Концепции и объёмы"),
-    ("Бюджет проекта", "Оценка в тенге"),
-    ("Инструменты", "Масштаб и расчёты"),
-    ("Справочник", "Термины и масштабы")
+    "Анализ плана",
+    "ИИ-архитектор",
+    "Планировщик",
+    "Генератор идей",
+    "Бюджет проекта",
+    "Инструменты",
+    "Справочник"
 ]
 
 if "current_page" not in st.session_state:
     st.session_state.current_page = "Анализ плана"
 
-columns = st.columns(4)
+nav_cols = st.columns([1.4] + [1] * len(pages))
 
-for index, (page_name, hint) in enumerate(pages):
-    if index == 4:
-        columns = st.columns(3)
+with nav_cols[0]:
+    st.markdown(
+        """
+        <div class="brand-mark">
+            <span class="brand-badge">PW</span>
+            <span>PLANWISE AI</span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
-    column_index = index if index < 4 else index - 4
-
-    with columns[column_index]:
+for idx, page_name in enumerate(pages):
+    with nav_cols[idx + 1]:
         is_active = st.session_state.current_page == page_name
         if st.button(
             page_name,
-            key=f"nav_{index}",
-            type="primary" if is_active else "secondary",
-            use_container_width=True
+            key=f"top_nav_{idx}",
+            type="primary" if is_active else "secondary"
         ):
             st.session_state.current_page = page_name
+            st.rerun()
 
-        st.markdown(
-            f'<div class="small-muted" style="text-align:center; margin-top:4px; margin-bottom:10px;">{html.escape(hint)}</div>',
-            unsafe_allow_html=True
-        )
+st.markdown(
+    """
+    <script>
+    const blocks = window.parent.document.querySelectorAll('div[data-testid="stHorizontalBlock"]');
+    if (blocks.length > 0) {
+        blocks[blocks.length - 1].classList.add('top-nav-bar');
+    }
+    </script>
+    """,
+    unsafe_allow_html=True
+)
 
 page = st.session_state.current_page
 
@@ -1615,10 +1696,10 @@ st.markdown(
         <div style="color:#0F172A; font-weight:700;">
             PLANWISE AI
         </div>
-        <div style="color:#64748B; font-size:12px;">
+        <div style="color:#475569; font-size:12px;">
             AI assistant for architectural design
         </div>
-        <div style="color:#94A3B8; font-size:11px; margin-top:8px;">
+        <div style="color:#64748B; font-size:11px; margin-top:8px;">
             ARCHMIND TEAM
         </div>
     </div>
